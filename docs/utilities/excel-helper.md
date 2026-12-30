@@ -23,20 +23,13 @@ List<String> emails = ExcelHelper.getColumnData(
     "Users", 
     2 // column index (0-based)
 );
-// Alternative by name rather than index
-List<String> emails = ExcelHelper.readColumn(
-    "data/employees.xlsx", 
-    "Users", 
-    3 // column index (0-based)
-);
-
 // Read a specific row
-List<String> rowData = ExcelHelper.getRowData(
+List<String> rowValues = ExcelHelper.getRowData(
     "data/employees.xlsx", 
     "Users", 
     5 // row index (0-based)
 );
-// Alternative with header mapping
+// The same row, with the column names
 Map<String, String> rowData = ExcelHelper.readRow(
     "data/employees.xlsx", 
     "Users", 
@@ -49,15 +42,7 @@ String value = ExcelHelper.getCellData(
     "Users", 
     3, // row index
     2  // column index
-);
-// Alternative method
-String value = ExcelHelper.readCell(
-    "data/employees.xlsx", 
-    "Users", 
-    3, // row index
-    2  // column index
-);
-```
+);```
 
 ### Writing Excel Data
 
@@ -144,7 +129,7 @@ ExcelHelper.deleteColumn(
 
 ```java
 // Filter rows based on a column value
-List<Row> filteredRows = ExcelHelper.filterRows(
+List<Map<String, String>> filteredRows = ExcelHelper.filterRows(
     "data/employees.xlsx", 
     "Users", 
     2, // column index
@@ -197,23 +182,13 @@ The `ExcelHelper` automatically handles different cell types (text, numeric, boo
 // - ERROR: Returns an empty string
 ```
 
-## Error Handling
+## Errors
 
-All methods in the `ExcelHelper` class include robust error handling and logging through the Ellithium reporting system. Operations log their status, making it easy to trace Excel operations during test execution.
+A missing file or sheet throws a `FileHelperException`, so the test stops at the real cause:
 
 ```java
-// All operations include error handling:
-try {
-    List<Map<String, String>> data = ExcelHelper.getExcelData(
-        "data/missing.xlsx", 
-        "Sheet1"
-    );
-    // If file is missing, logs error: "Failed to read Excel data from file: data/missing.xlsx, sheet: Sheet1"
-} catch (Exception e) {
-    // Additional exception handling if needed
-}
+// Throws FileHelperException, because the file does not exist
+List<Map<String, String>> data = ExcelHelper.getExcelData("data/missing.xlsx", "Sheet1");
 ```
 
-## Resource Management
-
-The `ExcelHelper` carefully manages resources, ensuring that workbooks and streams are properly closed after operations to prevent memory leaks and file locking issues. 
+You do not need a try block for this. The reason is also in the log.

@@ -80,9 +80,6 @@ System.out.println(sysInfo);
 // Get environment variables
 Map<String, String> envVars = CommandExecutor.getEnvironmentVariables();
 String javaHome = envVars.get("JAVA_HOME");
-
-// Set an environment variable (for the current JVM process)
-CommandExecutor.setEnvironmentVariable("DEBUG_MODE", "true");
 ```
 
 ## Cross-Platform Support
@@ -107,13 +104,13 @@ CommandExecutor.executeCommand("invalid_command");
 // Logs the error output
 ```
 
-## Security Considerations
+## Security
 
-The `CommandExecutor` implements security measures to prevent common issues:
+On Windows a command text runs in `cmd.exe`, so special characters such as `&` start another command. Never build the text from values that come from outside. Give the parts as a list instead, then no shell is used:
 
-1. **Command Sanitization**: All commands are sanitized before execution to prevent command injection.
-2. **Process Cleanup**: Processes are properly managed to prevent resource leaks.
-3. **Error Handling**: Comprehensive error handling prevents system instability.
+```java
+int exitCode = CommandExecutor.executeCommand(List.of("git", "log", "--author", authorName));
+```
 
 ## Usage in Testing
 

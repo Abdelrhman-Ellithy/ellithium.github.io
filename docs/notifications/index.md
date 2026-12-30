@@ -11,10 +11,10 @@ The Ellithium framework includes a **notification system** that sends test execu
 
 ## Overview
 
-The notification system automatically integrates with your existing TestNG tests, sending reports when:
-- Tests complete execution
-- Test failures occur
-- Failure rate exceeds configured thresholds
+At the end of a run, Ellithium sends one message if at least one of these is true:
+- `notification.send.on.completion` is `true` (the default)
+- `notification.send.on.failure` is `true` and at least one test failed
+- the failure rate is higher than `notification.failure.threshold`
 
 ## Key Features
 
@@ -31,14 +31,13 @@ The notification system automatically integrates with your existing TestNG tests
 - **Custom Username**: Configurable bot username for notifications
 
 ### 🚀 Performance Features
-- **Lazy Loading**: Only initializes when notifications are enabled
-- **Early Exit**: Zero overhead when notifications are disabled
-- **Error Handling**: Non-blocking notifications that don't affect test execution
+- **Lazy Loading**: Starts only when notifications are enabled
+- **Error Handling**: A message that cannot be sent is written to the log and does not change the result of your tests
 
 ## Quick Start
 
 ### 1. Enable Notifications
-Update your `notifications.properties` file:
+Open `src/main/resources/properties/notifications.properties`. Ellithium creates this file on the first run:
 
 ```properties
 # Enable notifications globally
@@ -57,6 +56,7 @@ notification.email.smtp.username=${EMAIL_USERNAME}
 notification.email.smtp.password=${EMAIL_PASSWORD}
 notification.email.from=${EMAIL_USERNAME}
 notification.email.to=${EMAIL_TO_NOTIFY}
+notification.email.cc=
 notification.email.subject.prefix=[Ellithium Test Results]
 
 # Slack Configuration
@@ -66,7 +66,7 @@ notification.slack.username=Ellithium Bot
 
 # Trigger Configuration
 notification.failure.threshold=20
-notification.send.on.failure=true
+notification.send.on.failure=false
 notification.send.on.completion=true
 ```
 
@@ -89,7 +89,7 @@ For Gmail, you need to:
 2. Make sure 2-Step Verification is turned on
 3. After enabling 2FA, you'll get an App Passwords section
 4. Create a new App Password for "Mail" → "Other" (name it Ellithium Notification)
-5. Use this 16-character app password in your `notification.email.smtp.password` property
+5. Put this 16-character app password into the environment variable `EMAIL_PASSWORD`, not into the file
 
 ### 4. Run Your Tests
 No code changes required! Notifications will be sent automatically based on your configuration.
@@ -99,12 +99,12 @@ No code changes required! Notifications will be sent automatically based on your
 ### Email Notifications
 - Professional HTML email templates with test execution summary
 - Test result statistics with pass/fail counts
-- Failure details and stack traces
+- The name and the error message of every failed test
 - Execution duration and timestamp
 
 ### Slack Notifications
 - Structured message format with test statistics
-- Failure details and execution metrics
+- The name and the error message of every failed test
 - Configurable channel targeting
 
 ## Next Steps
@@ -115,4 +115,4 @@ No code changes required! Notifications will be sent automatically based on your
 
 ## Support
 
-The notification system automatically integrates with your existing TestNG tests. No additional code changes are required - notifications will be sent automatically based on your configuration.
+Notifications work for TestNG and Cucumber tests, without a change in your code.

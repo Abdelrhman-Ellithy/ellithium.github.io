@@ -27,6 +27,7 @@ actions.select();       // Native <select> dropdowns
 actions.navigation();   // Browser navigation
 actions.mouse();        // Mouse operations
 actions.cookies();      // Cookie management
+actions.network();      // Network mocking and authentication
 
 // Mobile-specific
 actions.mobileActions(); // Cross-platform and native mobile gestures
@@ -49,6 +50,7 @@ Each interaction type has its own detailed documentation:
 - [Screen Recorder Actions](screen-recorder-actions) - Video recording
 - [Mobile Actions](mobile-actions) - Cross-platform and native mobile gestures
 - [Cookie Actions](cookie-actions) - Cookie management
+- [Network Actions](network-actions) - Network mocking and authentication
 
 ## Element Interactions
 

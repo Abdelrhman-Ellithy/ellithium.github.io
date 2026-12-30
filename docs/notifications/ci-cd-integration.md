@@ -11,12 +11,10 @@ The Ellithium notification system integrates seamlessly with popular CI/CD tools
 
 ## Overview
 
-The notification system automatically detects when running in CI/CD environments and:
-- Sends notifications on test completion
-- Reports test failures immediately
-- Integrates with build status reporting
-- Provides detailed execution metrics
-- Supports environment-specific configurations
+Notifications work in a pipeline the same way as on your computer. The pipeline only has to:
+
+1. use Java 25,
+2. give the e-mail data to the tests as environment variables.
 
 ## GitHub Actions Integration
 
@@ -34,29 +32,23 @@ jobs:
     
     steps:
       - name: Checkout code
-        uses: actions/checkout@v3
+        uses: actions/checkout@v7
         
       - name: Set up JDK
-        uses: actions/setup-java@v3
+        uses: actions/setup-java@v6
         with:
-          java-version: '11'
+          java-version: '25'
           distribution: 'temurin'
           
-      - name: Set environment variables
+      - name: Run tests
         env:
           EMAIL_USERNAME: ${{ secrets.EMAIL_USERNAME }}
           EMAIL_PASSWORD: ${{ secrets.EMAIL_PASSWORD }}
           EMAIL_TO_NOTIFY: ${{ secrets.EMAIL_TO_NOTIFY }}
-        run: |
-          echo "EMAIL_USERNAME=$EMAIL_USERNAME" >> $GITHUB_ENV
-          echo "EMAIL_PASSWORD=$EMAIL_PASSWORD" >> $GITHUB_ENV
-          echo "EMAIL_TO_NOTIFY=$EMAIL_TO_NOTIFY" >> $GITHUB_ENV
-          
-      - name: Run tests
         run: mvn test
         
       - name: Upload test results
-        uses: actions/upload-artifact@v3
+        uses: actions/upload-artifact@v7
         if: always()
         with:
           name: test-results
@@ -88,82 +80,35 @@ jobs:
   test:
     strategy:
       matrix:
-        java: [8, 11, 17]
         os: [ubuntu-latest, windows-latest]
     
     runs-on: ${{ matrix.os }}
     
     steps:
       - name: Checkout code
-        uses: actions/checkout@v3
+        uses: actions/checkout@v7
         
       - name: Set up JDK
-        uses: actions/setup-java@v3
+        uses: actions/setup-java@v6
         with:
-          java-version: ${{ matrix.java }}
+          java-version: '25'
+          distribution: 'temurin'
           
-      - name: Set environment variables
+      - name: Run tests
         env:
           EMAIL_USERNAME: ${{ secrets.EMAIL_USERNAME }}
           EMAIL_PASSWORD: ${{ secrets.EMAIL_PASSWORD }}
           EMAIL_TO_NOTIFY: ${{ secrets.EMAIL_TO_NOTIFY }}
-        run: |
-          echo "EMAIL_USERNAME=$EMAIL_USERNAME" >> $GITHUB_ENV
-          echo "EMAIL_PASSWORD=$EMAIL_PASSWORD" >> $GITHUB_ENV
-          echo "EMAIL_TO_NOTIFY=$EMAIL_TO_NOTIFY" >> $GITHUB_ENV
-          
-      - name: Run tests
         run: mvn test
-        
-      - name: Collect test results
-        if: always()
-        run: |
-          echo "Test completed on ${{ matrix.os }} with Java ${{ matrix.java }}"
-          echo "Results will be sent via email notification"
 ```
 
-#### Conditional Notifications
+#### Messages Only for Failed Runs
 
-```yaml
-name: Conditional Notifications
-on: [push, pull_request]
+You do not need a condition in the pipeline. Set it in `notifications.properties`:
 
-jobs:
-  test:
-    runs-on: ubuntu-latest
-    
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v3
-        
-      - name: Set up JDK
-        uses: actions/setup-java@v3
-        with:
-          java-version: '11'
-          
-      - name: Set environment variables
-        env:
-          EMAIL_USERNAME: ${{ secrets.EMAIL_USERNAME }}
-          EMAIL_PASSWORD: ${{ secrets.EMAIL_PASSWORD }}
-          EMAIL_TO_NOTIFY: ${{ secrets.EMAIL_TO_NOTIFY }}
-        run: |
-          echo "EMAIL_USERNAME=$EMAIL_USERNAME" >> $GITHUB_ENV
-          echo "EMAIL_PASSWORD=$EMAIL_PASSWORD" >> $GITHUB_ENV
-          echo "EMAIL_TO_NOTIFY=$EMAIL_TO_NOTIFY" >> $GITHUB_ENV
-          
-      - name: Run tests
-        id: test
-        run: mvn test
-        
-      - name: Send failure notification
-        if: failure()
-        run: |
-          echo "Tests failed - notification will be sent automatically"
-          
-      - name: Send success notification
-        if: success()
-        run: |
-          echo "Tests passed - notification will be sent automatically"
+```properties
+notification.send.on.completion=false
+notification.send.on.failure=true
 ```
 
 ## Jenkins Integration
@@ -202,8 +147,7 @@ pipeline {
             }
             post {
                 always {
-                    // Test results will be sent via email automatically
-                    echo 'Test execution completed - notifications sent'
+                    junit 'target/surefire-reports/*.xml'
                 }
             }
         }
@@ -226,23 +170,14 @@ pipeline {
 
 | Type | ID | Description |
 |------|----|-------------|
-| Username with password | `email-username` | Your email address |
-| Username with password | `email-password` | Your email password or app password |
-| Username with password | `email-to-notify` | Recipient email address |
+| Secret text | `email-username` | Your email address |
+| Secret text | `email-password` | Your email password or app password |
+| Secret text | `email-to-notify` | Recipient email address |
 
 ### Freestyle Job Setup
 
-For traditional Jenkins freestyle jobs:
-
-1. **Build Environment**: Check "Inject environment variables"
-2. **Properties Content**:
-   ```
-   EMAIL_USERNAME=your_email@gmail.com
-   EMAIL_PASSWORD=your_app_password
-   EMAIL_TO_NOTIFY=team@company.com
-   ```
-3. **Build Steps**: Add "Execute shell" step with `mvn test`
-4. **Post-build Actions**: Notifications are sent automatically
+1. **Build Environment**: check "Use secret text(s) or file(s)" and bind the three credentials to the variables `EMAIL_USERNAME`, `EMAIL_PASSWORD` and `EMAIL_TO_NOTIFY`
+2. **Build Steps**: add "Execute shell" with `mvn test`
 
 ## GitLab CI Integration
 
@@ -257,11 +192,7 @@ variables:
 
 test:
   stage: test
-  image: openjdk:11-jdk
-  before_script:
-    - export EMAIL_USERNAME=$EMAIL_USERNAME
-    - export EMAIL_PASSWORD=$EMAIL_PASSWORD
-    - export EMAIL_TO_NOTIFY=$EMAIL_TO_NOTIFY
+  image: maven:3-eclipse-temurin-25
   script:
     - mvn clean test
   artifacts:
@@ -273,6 +204,8 @@ test:
 ```
 
 ### GitLab Variables
+
+GitLab gives these variables to the job by itself.
 
 1. Go to **Settings** → **CI/CD** → **Variables**
 2. Add the following variables:
@@ -316,15 +249,16 @@ stages:
       
     - task: JavaToolInstaller@0
       inputs:
-        versionSpec: '11'
+        versionSpec: '25'
         jdkArchitectureOption: 'x64'
-      displayName: 'Install Java 11'
+        jdkSourceOption: 'PreInstalled'
+      displayName: 'Use Java 25'
       
-    - script: |
-        export EMAIL_USERNAME=$(EMAIL_USERNAME)
-        export EMAIL_PASSWORD=$(EMAIL_PASSWORD)
-        export EMAIL_TO_NOTIFY=$(EMAIL_TO_NOTIFY)
-        mvn clean test
+    - script: mvn clean test
+      env:
+        EMAIL_USERNAME: $(EMAIL_USERNAME)
+        EMAIL_PASSWORD: $(EMAIL_PASSWORD)
+        EMAIL_TO_NOTIFY: $(EMAIL_TO_NOTIFY)
       displayName: 'Run Tests with Notifications'
       
     - task: PublishTestResults@2
@@ -357,15 +291,9 @@ version: 2.1
 jobs:
   test:
     docker:
-      - image: openjdk:11-jdk
+      - image: maven:3-eclipse-temurin-25
     steps:
       - checkout
-      - run:
-          name: Set environment variables
-          command: |
-            echo 'export EMAIL_USERNAME="$EMAIL_USERNAME"' >> $BASH_ENV
-            echo 'export EMAIL_PASSWORD="$EMAIL_PASSWORD"' >> $BASH_ENV
-            echo 'export EMAIL_TO_NOTIFY="$EMAIL_TO_NOTIFY"' >> $BASH_ENV
       - run:
           name: Run tests
           command: mvn clean test
@@ -384,6 +312,8 @@ workflows:
 
 ### CircleCI Environment Variables
 
+CircleCI gives these variables to the job by itself.
+
 1. Go to **Project Settings** → **Environment Variables**
 2. Add the following variables:
 
@@ -393,58 +323,25 @@ workflows:
 | `EMAIL_PASSWORD` | `your_app_password` |
 | `EMAIL_TO_NOTIFY` | `team@company.com` |
 
-## Configuration for CI/CD
+## Settings for the Pipeline
 
-### Environment-Specific Properties
-
-Create a `config-ci.properties` file for CI/CD environments:
+There is one settings file, `src/main/resources/properties/notifications.properties`. A value can come from an environment variable, so the pipeline and your computer can use different values:
 
 ```properties
-# CI/CD specific configuration
-notification.enabled=true
-notification.email.enabled=true
-notification.email.smtp.host=smtp.gmail.com
-notification.email.smtp.port=587
-notification.email.smtp.username=${EMAIL_USERNAME}
-notification.email.smtp.password=${EMAIL_PASSWORD}
-notification.email.from=${EMAIL_USERNAME}
+notification.enabled=${NOTIFY}
 notification.email.to=${EMAIL_TO_NOTIFY}
-notification.email.subject.prefix=[CI/CD] Ellithium Test Results
-
-# CI/CD trigger settings
-notification.failure.threshold=0
-notification.send.on.failure=true
-notification.send.on.completion=true
 ```
 
-### Maven Profile
+With this example, set `NOTIFY` to `true` in the pipeline and to `false` on your computer.
 
-Add a CI/CD profile to your `pom.xml`:
+A browser needs no screen in a pipeline if it runs headless:
 
-```xml
-<profiles>
-    <profile>
-        <id>ci</id>
-        <properties>
-            <config.file>config-ci.properties</config.file>
-        </properties>
-        <build>
-            <plugins>
-                <plugin>
-                    <groupId>org.apache.maven.plugins</groupId>
-                    <artifactId>maven-surefire-plugin</artifactId>
-                    <version>3.0.0-M5</version>
-                    <configuration>
-                        <systemPropertyVariables>
-                            <config.file>${config.file}</config.file>
-                        </systemPropertyVariables>
-                    </configuration>
-                </plugin>
-            </plugins>
-        </build>
-    </profile>
-</profiles>
+```java
+WebDriver driver = DriverFactory.getNewDriver(
+    new LocalDriverConfig(LocalDriverType.Chrome).setHeadlessMode(HeadlessMode.True));
 ```
+
+The container images above have no browser. For web tests, add a browser to the image, or use a machine that has one, such as the GitHub runners.
 
 ## Best Practices
 
@@ -455,76 +352,13 @@ Add a CI/CD profile to your `pom.xml`:
 3. **Environment Variables**: Pass credentials through environment variables
 4. **Access Control**: Limit who can access notification credentials
 
-### Configuration
-
-1. **Environment-Specific**: Use different config files for different environments
-2. **Fallback Values**: Provide sensible defaults for non-critical settings
-3. **Validation**: Test notification configuration before deploying to production
-4. **Monitoring**: Track notification success rates in CI/CD pipelines
-
-### Performance
-
-1. **Async Notifications**: Notifications don't block test execution
-2. **Conditional Sending**: Only send notifications when necessary
-3. **Batch Processing**: Group notifications when possible
-4. **Error Handling**: Graceful fallbacks when notifications fail
-
 ## Troubleshooting
 
-### Common CI/CD Issues
+| Problem | What to check |
+|---|---|
+| No message, and the log says a value contains a placeholder | The environment variable is not set in the step that runs the tests |
+| "Authentication failed" | For Gmail, use an app password, not the normal password |
+| "Connection refused" or a timeout | The pipeline must be allowed to connect to your mail server, usually on port 587 |
+| No message, and no error | Check `notification.enabled` and the [conditions](./configuration.md#trigger-configuration) |
 
-#### Environment Variables Not Set
-```
-Error: EMAIL_USERNAME not found
-```
-**Solution**: Verify environment variables are set in CI/CD platform
-
-#### Credentials Invalid
-```
-Error: Authentication failed
-```
-**Solution**: Check if credentials are correctly stored in CI/CD secrets
-
-#### Network Restrictions
-```
-Error: Connection refused
-```
-**Solution**: Ensure CI/CD environment allows SMTP connections
-
-### Debug Steps
-
-1. **Check Environment Variables**:
-   ```bash
-   echo "EMAIL_USERNAME: $EMAIL_USERNAME"
-   echo "EMAIL_TO_NOTIFY: $EMAIL_TO_NOTIFY"
-   # Don't echo password for security
-   ```
-
-2. **Verify Configuration**:
-   ```bash
-   mvn test -Dconfig.file=config-ci.properties
-   ```
-
-3. **Check Logs**: Review CI/CD logs for notification system messages
-
-4. **Test Locally**: Verify configuration works in local environment first
-
-## Monitoring and Metrics
-
-### Notification Success Rates
-
-Track these metrics in your CI/CD pipelines:
-- Email delivery success rate
-- Notification timing
-- Failure reasons
-- Configuration validation results
-
-### Integration Points
-
-The notification system integrates with:
-- Test execution results
-- Build status reporting
-- Deployment notifications
-- Team collaboration tools
-
-By following these integration patterns, you can ensure that your team receives timely notifications about test execution results across all your CI/CD environments.
+Pull requests from forks get no secrets in GitHub Actions, so these runs send no message.

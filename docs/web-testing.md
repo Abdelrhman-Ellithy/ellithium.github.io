@@ -13,18 +13,16 @@ Ellithium provides a comprehensive API for web browser automation, built on top 
 The `DriverFactory` class is the entry point for creating WebDriver instances:
 
 ```java
-// Basic Chrome setup
+// Chrome with the default options
 WebDriver driver = DriverFactory.getNewLocalDriver(LocalDriverType.Chrome);
+```
 
-// Configured Chrome setup
-WebDriver driver = DriverFactory.getNewLocalDriver(
-    LocalDriverType.Chrome,
-    HeadlessMode.True,  // Run in headless mode
-    PrivateMode.True,   // Use incognito/private mode
-    PageLoadStrategyMode.Normal,
-    WebSecurityMode.SecureMode,
-    SandboxMode.Sandbox
-);
+```java
+// Chrome without a window, in private mode
+WebDriver driver = DriverFactory.getNewDriver(
+    new LocalDriverConfig(LocalDriverType.Chrome)
+        .setHeadlessMode(HeadlessMode.True)
+        .setPrivateMode(PrivateMode.True));
 ```
 
 Learn more in the [Driver Factory documentation](/driverfactory).
@@ -43,14 +41,14 @@ actions.navigation().navigateToUrl("https://example.com");
 // Basic interactions
 actions.elements().clickOnElement(By.id("submitButton"));
 actions.elements().sendData(By.id("username"), "testuser");
-actions.elements().waitForElementToBeVisible(By.id("loadingIndicator"));
+actions.waits().waitForElementToBeVisible(By.id("statusMessage"));
 
 // Verify element states
 boolean isDisplayed = actions.elements().isElementDisplayed(By.id("statusMessage"));
-String text = actions.elements().getElementText(By.id("result"));
+String text = actions.elements().getText(By.id("result"));
 ```
 
-For detailed information on all available interactions, see the [Interactions documentation](/interactions/interactions).
+For detailed information on all available interactions, see the [Interactions documentation](/interactions).
 
 ## Cross-Browser Testing
 
@@ -61,7 +59,7 @@ Ellithium supports multiple browsers out of the box:
 WebDriver chromeDriver = DriverFactory.getNewLocalDriver(LocalDriverType.Chrome);
 
 // Firefox
-WebDriver firefoxDriver = DriverFactory.getNewLocalDriver(LocalDriverType.Firefox);
+WebDriver firefoxDriver = DriverFactory.getNewLocalDriver(LocalDriverType.FireFox);
 
 // Edge
 WebDriver edgeDriver = DriverFactory.getNewLocalDriver(LocalDriverType.Edge);
@@ -72,14 +70,14 @@ WebDriver safariDriver = DriverFactory.getNewLocalDriver(LocalDriverType.Safari)
 
 ## Remote Web Testing
 
-For executing tests on a Selenium Grid or cloud providers:
+To run tests on a Selenium Grid:
 
 ```java
-// Remote Chrome through Selenium Grid
+// Chrome on a Selenium Grid
 WebDriver remoteDriver = DriverFactory.getNewRemoteDriver(
-    RemoteDriverType.Remote_Chrome,
-    new URL("http://localhost:4444/wd/hub"),
-    capabilities
+    RemoteDriverType.REMOTE_Chrome,
+    URI.create("http://localhost:4444").toURL(),
+    new ChromeOptions()
 );
 ```
 
@@ -129,7 +127,7 @@ actions.alerts().sendData("User input");
 
 ```java
 // Switch to frame by locator
-actions.frames().switchToFrame(By.id("myIframe"));
+actions.frames().switchToFrameByElement(By.id("myIframe"));
 
 // Switch back to main document
 actions.frames().switchToDefaultContent();
@@ -157,27 +155,27 @@ actions.JSActions().scrollToElement(By.id("elementAtBottom"));
 
 ## Handling Synchronization
 
-Ellithium provides built-in waits for robust synchronization:
+Every action waits for its element first, up to `defaultElementWaitTimeout` in [`config.properties`](/utilities/property-files). For everything else, use `waits()`:
 
 ```java
 // Wait for element conditions
-actions.elements().waitForElementToBeVisible(By.id("loadingIndicator"));
-actions.elements().waitForElementToDisappear(By.id("loadingIndicator"));
+actions.waits().waitForElementToBeVisible(By.id("loadingIndicator"));
+actions.waits().waitForElementToDisappear(By.id("loadingIndicator"));
 
 // Wait for page state
 actions.waits().waitForTitleContains("Dashboard");
 actions.waits().waitForUrlContains("/dashboard");
 
 // Wait with custom timeout (seconds)
-actions.elements().waitForElementToBeVisible(By.id("element"), 30);
+actions.waits().waitForElementToBeVisible(By.id("element"), 30);
 
 // Wait with custom timeout and polling interval (ms)
-actions.elements().waitForElementToBeClickable(By.id("button"), 10, 500);
+actions.waits().waitForElementToBeClickable(By.id("button"), 10, 500);
 ```
 
 ## Recording Test Sessions
 
-Capture video recordings of test sessions for debugging:
+Ellithium records web and mobile tests by itself when `recordGUITestExecution=true`. To record only a part of a test, do it by hand:
 
 ```java
 // Create recorder
@@ -194,6 +192,6 @@ recorder.stopRecording();
 
 ## Next Steps
 
-- Explore the complete [Interactions API](/interactions/interactions)
+- Explore the complete [Interactions API](/interactions)
 - Learn about the [Driver Factory](/driverfactory) capabilities
 - See [Examples](/examples/web-testing) of web test automation 

@@ -12,14 +12,10 @@ The notification system is configured through the `notifications.properties` fil
 ## Configuration File Location
 
 ```
-notifications.properties
+src/main/resources/properties/notifications.properties
 ```
 
-:::tip Modernized Notifications in v3.3.0
-- **Environment Variable Resolution**: Any configuration value can use dynamic `${ENV_VAR}` placeholders (e.g. `${SLACK_WEBHOOK_URL}`, `${EMAIL_PASSWORD}`) to avoid hardcoding secrets.
-- **Jakarta Mail Standard**: Modernized to Jakarta EE 10 standards with strict SMTP RFC 5321 CRLF line ending normalization.
-- **Native Lightweight Webhooks**: Slack alerts use direct HTTP JSON payloads without heavy third-party SDK dependencies.
-:::
+Ellithium creates this file on the first run. Do not delete a key from it.
 
 ## Basic Configuration
 
@@ -48,8 +44,11 @@ notification.email.smtp.password=${EMAIL_PASSWORD}
 # Sender and recipient configuration
 notification.email.from=${EMAIL_USERNAME}
 notification.email.to=${EMAIL_TO_NOTIFY}
+notification.email.cc=
 notification.email.subject.prefix=[Ellithium Test Results]
 ```
+
+`to` and `cc` accept several addresses, separated by commas.
 
 ### Email Provider Examples
 
@@ -58,13 +57,13 @@ notification.email.subject.prefix=[Ellithium Test Results]
 notification.email.smtp.host=smtp.gmail.com
 notification.email.smtp.port=587
 notification.email.smtp.username=${EMAIL_USERNAME}
-notification.email.smtp.password=${EMAIL_APP_PASSWORD}
+notification.email.smtp.password=${EMAIL_PASSWORD}
 ```
 
 **Important**: For Gmail, you need to:
 1. Enable 2-Step Verification in your Google Account
 2. Generate an App Password for "Mail" → "Other"
-3. Use the 16-character app password instead of your regular password
+3. Put the 16-character app password into the environment variable `EMAIL_PASSWORD`, not your regular password
 
 #### Outlook/Office 365
 ```properties
@@ -111,15 +110,17 @@ notification.slack.channel=@username
 ### When to Send Notifications
 
 ```properties
-# Failure threshold percentage (0-100)
+# Send a message when more than this percentage of the tests failed
 notification.failure.threshold=20
 
-# Send notification when tests fail
-notification.send.on.failure=true
+# Send a message when at least one test failed
+notification.send.on.failure=false
 
-# Send notification when test execution completes
+# Send a message after every run
 notification.send.on.completion=true
 ```
+
+These are the default values. One true condition is enough. To get a message only for bad runs, set `notification.send.on.completion=false`.
 
 ### Failure Threshold Examples
 
@@ -156,6 +157,8 @@ export EMAIL_TO_NOTIFY="recipient@example.com"
 # Slack webhook URL (if using Slack notifications)
 export SLACK_WEBHOOK_URL="https://hooks.slack.com/services/YOUR/WEBHOOK/URL"
 ```
+
+`${NAME}` in the file is replaced by the environment variable `NAME`. If there is none, a system property with this name is used, for example `-DNAME=value`.
 
 ## Configuration Examples
 
@@ -221,23 +224,10 @@ notification.send.on.failure=true
 notification.send.on.completion=true
 ```
 
-## Configuration Validation
+## If Something Is Missing
 
-The notification system automatically validates your configuration:
-
-- **Required Properties**: All required properties must be present and valid
-- **Environment Variables**: Environment variables are resolved automatically
-- **SMTP Validation**: SMTP settings are validated before sending emails
-- **Webhook Validation**: Slack webhook URL is validated if Slack is enabled
-
-## Error Handling
-
-The notification system implements graceful error handling:
-
-- **Configuration Errors**: System continues without notifications if configuration is invalid
-- **Network Errors**: Failed notifications don't block test execution
-- **Authentication Errors**: Clear error messages for credential issues
-- **Fallback Behavior**: System degrades gracefully when services are unavailable
+- An incomplete e-mail or Slack configuration skips this message. The log names the missing value.
+- A message that cannot be sent is written to the log. The result of your tests does not change.
 
 ## Best Practices
 

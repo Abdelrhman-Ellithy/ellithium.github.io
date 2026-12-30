@@ -45,8 +45,8 @@ Stubs requests matching a URL substring or pattern, returning an HTTP `200 OK` r
 driverActions.network().mockJsonResponse("/api/user/profile", """
     {
         "id": 101,
-        "name": "Jane Doe",
-        "email": "jane.doe@example.com",
+        "name": "Test User",
+        "email": "test.user@example.com",
         "role": "ADMIN"
     }
 """);
@@ -179,7 +179,6 @@ When utilizing Ellithium's declarative fixture runner, `NetworkActions` can be i
 
 ```java
 import Ellithium.core.driver.LocalDriverType;
-import Ellithium.core.execution.fixtures.DriverFixtureProvider;
 import Ellithium.core.execution.fixtures.WithDriver;
 import Ellithium.Utilities.interactions.NetworkActions;
 import org.openqa.selenium.WebDriver;
@@ -187,10 +186,9 @@ import org.testng.annotations.Test;
 
 public class NetworkMockingTest {
 
-    @Test(dataProvider = DriverFixtureProvider.FIXTURE_DATA_PROVIDER, 
-          dataProviderClass = DriverFixtureProvider.class)
-    @WithDriver(browser = LocalDriverType.CHROME)
-    public void testMockedDashboard(WebDriver driver, NetworkActions network) {
+    @Test
+    @WithDriver(type = LocalDriverType.Chrome)
+    public void testMockedDashboard(WebDriver driver, NetworkActions<WebDriver> network) {
         network.mockJsonResponse("/api/stats", "{\"activeUsers\": 1000}");
         driver.get("https://example.com/stats");
         // No manual cleanup required; fixture handles teardown

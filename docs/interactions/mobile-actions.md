@@ -155,6 +155,9 @@ Some actions are native to a specific operating system. Calling these methods on
 
 **Native Key Events**
 ```java
+import io.appium.java_client.android.nativekey.AndroidKey;
+import io.appium.java_client.android.nativekey.KeyEvent;
+
 // Press a key using Appium KeyEvent
 driverActions.mobileActions().pressKey(new KeyEvent(AndroidKey.HOME));
 

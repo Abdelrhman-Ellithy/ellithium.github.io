@@ -19,7 +19,7 @@ actions.elements().clickOnElement(By.id("submitButton"));
 actions.elements().sendData(By.id("username"), "testuser");
 
 // Wait operations
-actions.elements().waitForElementToBeVisible(By.id("loading"));
+actions.waits().waitForElementToBeVisible(By.id("result"));
 
 // Element verification
 boolean isDisplayed = actions.elements().isElementDisplayed(By.id("status"));
@@ -35,4 +35,4 @@ actions.elements().sendData(By.id("username"), "testuser", 10);
 actions.elements().sendData(By.id("username"), "testuser", 10, 200);
 ```
 
-[Back to Driver Factory Documentation →](/driverfactory)
+[All interaction classes →](/interactions)

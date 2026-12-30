@@ -203,16 +203,13 @@ TextHelper.writeWithEncoding(
 );
 ```
 
-## Error Handling
+## Errors
 
-The `TextHelper` class incorporates robust error handling and logging through the Ellithium reporting system. All operations log their status, making it easy to trace file operations during test execution.
+A missing or broken file throws a `FileHelperException`, so the test stops at the real cause:
 
 ```java
-// All methods include proper error handling and logging
-try {
-    List<String> lines = TextHelper.readTextFile("nonexistent.txt");
-    // Logs: "Text file does not exist: nonexistent.txt"
-} catch (Exception e) {
-    // Additional error handling if needed
-}
-``` 
+// Throws FileHelperException, because the file does not exist
+List<String> lines = TextHelper.readTextFile("data/missing.txt");
+```
+
+You do not need a try block for this. The reason is also in the log.

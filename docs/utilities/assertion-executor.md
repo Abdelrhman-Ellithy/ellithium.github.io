@@ -4,7 +4,7 @@ sidebar_position: 10
 
 # Assertion Executor
 
-The `AssertionExecutor` class provides a comprehensive set of utilities for performing both hard and soft assertions in your test code. It offers enhanced versions of TestNG assertions that include detailed logging and reporting through the Ellithium framework.
+`AssertionExecutor` checks values and writes every check to the log and the report. The **actual** value comes first, the **expected** value second. The last text is the message in the report.
 
 ## Hard Assertions
 
@@ -53,7 +53,7 @@ AssertionExecutor.hard.fail("Test failed due to external system unavailability")
 
 ## Soft Assertions
 
-Soft assertions collect failures but don't stop test execution immediately. They require creating an instance and calling `assertAll()` at the end to evaluate all assertions:
+Soft assertions collect failures and do not stop the test. Create an instance, and call `assertAll()` at the end. Without `assertAll()` the test passes, whatever happened.
 
 ```java
 // Create a soft assertion instance
@@ -88,7 +88,7 @@ assertThat(pageTitle)
     .isNotBlank()
     .startsWith("Dashboard")
     .contains("Overview")
-    .hasLength(24);
+    .hasSize(24);
 
 // Numeric & Comparable assertions
 assertThat(actualCount)
@@ -140,9 +140,13 @@ SoftAssertScope.run(scope -> {
 ### Try-With-Resources Pattern
 
 ```java
+import Ellithium.Utilities.assertion.fluent.SoftAssertScope;
+
+import static Ellithium.Utilities.assertion.fluent.FluentAssert.assertThat;
+
 try (SoftAssertScope scope = SoftAssertScope.open()) {
     assertThat(response.getStatusCode()).isEqualTo(200);
-    assertThat(response.getBody()).contains("id");
+    assertThat(response.getBody().asString()).contains("id");
     // If any assertion fails, all failures are accumulated and thrown on close
 }
 ```
@@ -234,5 +238,3 @@ AssertionExecutor.hard.assertStartsWith(errorCode, "ERR-");
 AssertionExecutor.hard.assertTrue(errorCode.startsWith("ERR-"), 
     "Error code should start with ERR-");
 ```
-
-The AssertionExecutor class integrates seamlessly with the Ellithium reporting system, making it easy to track assertions during test execution and diagnose failures through detailed logs and reports. 

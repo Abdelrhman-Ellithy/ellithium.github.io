@@ -8,14 +8,14 @@ Record manual clicks and typing on a live page to automatically generate robust,
 
 Unlike other codegen tools, every captured element gets **ranked, uniqueness-verified locator candidates** — the best is picked automatically and shown in an in-browser overlay where you can override it. Dynamic values (indices, random IDs) are intelligently flagged and emitted as parameterizable values (`String.format(...)`), and the recorded locators automatically seed the self-healing baseline store.
 
-> **Note:** The locator selection and POM code generation are **100% deterministic** and run offline; no external LLM is called.
+> **Note:** The locator selection and POM code generation are deterministic and run on your machine. A language model is called only with `--llm-polish`.
 
 ## Launching from the CLI
 
 Run the Codegen Recorder via the Exec Maven Plugin:
 
 ```bash
-mvn -q exec:java -Dexec.mainClass=Ellithium.core.ai.codegen.CodegenCli -Dexec.args="codegen https://your-app.test/page --output src/test/java --package pages"
+mvn -q exec:java -Dexec.mainClass=Ellithium.core.ai.codegen.CodegenCli -Dexec.args="https://your-app.test/page --output src/test/java --package pages"
 ```
 
 A headed browser will open. Interact with the page, and then click **Stop** in the overlay panel to generate your code.
@@ -62,18 +62,25 @@ import Ellithium.Utilities.codegen.RecorderOptions;
 EllithiumAIEngine.startRecording(driver);
 
 // Advanced: start recording with custom options
-// RecorderOptions is a record — use the factory method or the full canonical constructor
-RecorderOptions opts = RecorderOptions.defaults(); // outputBasePath="src/test/java", package="Pages", browser="Chrome", target="test", assertMode="soft"
-// or with a custom assert mode:
-RecorderOptions opts = new RecorderOptions("src/test/java", "pages", "Chrome", "test", "hard", false, false);
-EllithiumAIEngine.startRecording(driver, opts);
+RecorderOptions options = new RecorderOptions(
+    "src/test/java",   // output folder
+    "pages",           // package
+    "Chrome",          // browser
+    "test",            // "test" = TestNG class, "pom" = Page Object
+    "hard",            // assertions: "soft" or "hard"
+    false,             // true sends the code to the language model for a cleanup
+    false              // true starts the overlay in pick mode
+);
+EllithiumAIEngine.startRecording(driver, options);
 
-// ... Interact manually via the live browser ...
+// ... use the browser by hand ...
 
 // Stop and generate POM code
 EllithiumAIEngine.stopRecording();
 EllithiumAIEngine.generateCodeFromRecording();
 ```
+
+`RecorderOptions.defaults()` gives the default values, and `.withAssertMode("hard")` changes only the assertion style.
 
 ## Security & Best Practices
 

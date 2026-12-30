@@ -105,4 +105,5 @@ public void testBrowserNavigation() {
     // Refresh the page
     actions.navigation().refreshPage();
     actions.waits().waitForElementToBeVisible(By.id("aboutHeading"), 10, 200);
-} 
+}
+```

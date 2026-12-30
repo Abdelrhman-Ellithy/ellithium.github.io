@@ -2,7 +2,7 @@
 id: key-press-actions
 title: Key Press Actions
 sidebar_label: Key Press Actions
-description: Android key press actions available via AndroidActions
+description: Android key press actions available via mobileActions()
 ---
 
 # Key Press Actions
