@@ -5,129 +5,96 @@ title: Configuration Properties
 
 # Configuration Properties
 
-Ellithium uses various property files to configure testing behavior, logging, and reporting. These files are located in the `src/main/resources/properties` directory of your project.
+All settings are in `src/main/resources/properties` of your project. The first `mvn clean test` creates the files. After an upgrade, new settings are added and your values stay.
 
-## Main Configuration
-
-The `config.properties` file contains core framework settings:
+## config.properties
 
 ```properties
-# Number of retries for failed tests/scenarios
 retryCountOnFailure=0
-
-# Default timeout for waiting on elements (seconds)
 defaultElementWaitTimeout=5
-
-# Default polling interval for element checks (milliseconds)
 defaultElementPollingTime=50
-
-# Enable GUI execution video recording
 recordGUITestExecution=true
-
-# Attach the recorded video to the Allure report
 attachRecordedGUITestExecutionToReport=true
-
-# Only attach the video when the test fails (reduces report size)
 attachRecordedGUITestExecutionToReportOnlyOnFailure=false
-
-# Live test execution progress bar in the terminal
 ellithium.progressbar.enabled=true
-
-# Real-time OS console window and tab title updates with test progress and ETA
 ellithium.progressbar.windowTitle.enabled=true
+ellithium.agentSkill.enabled=true
 ```
 
-### Key Settings
-
-| Property | Description | Default |
+| Property | Meaning | Default |
 |----------|-------------|---------|
-| `retryCountOnFailure` | Number of times to retry failed tests | 0 |
-| `defaultElementWaitTimeout` | Element wait timeout in seconds | 5 |
-| `defaultElementPollingTime` | Polling interval in milliseconds | 50 |
-| `recordGUITestExecution` | Enable automatic video recording of test execution | true |
-| `attachRecordedGUITestExecutionToReport` | Embed MP4 in Allure report | true |
-| `attachRecordedGUITestExecutionToReportOnlyOnFailure` | Only attach video on test failure | false |
-| `ellithium.progressbar.enabled` | Interactive console progress bar with dynamic terminal width adaptation | true |
-| `ellithium.progressbar.windowTitle.enabled` | Real-time terminal/window title updates with progress percentage and ETA | true |
+| `retryCountOnFailure` | How often a failed test runs again | 0 |
+| `defaultElementWaitTimeout` | Seconds an action waits for its element | 5 |
+| `defaultElementPollingTime` | Milliseconds between two looks | 50 |
+| `recordGUITestExecution` | Record a video of web and mobile tests | true |
+| `attachRecordedGUITestExecutionToReport` | Attach the video to the report | true |
+| `attachRecordedGUITestExecutionToReportOnlyOnFailure` | Attach the video only when the test fails | false |
+| `ellithium.progressbar.enabled` | Show the progress of the run in the terminal | true |
+| `ellithium.progressbar.windowTitle.enabled` | Show the progress in the title of the terminal window | true |
+| `ellithium.agentSkill.enabled` | Add the [skill for AI coding agents](/installation#ai-coding-agents) when it is missing | true |
 
-## Allure Reporting Configuration
-
-The `allure.properties` file controls the Allure report generation:
+## allure.properties
 
 ```properties
-# Enable/disable Allure report generation
-allure.generate.report=true
-
-# Open report automatically after test execution
-allure.open.afterExecution=true
-
-# Directory for Allure results
+allure.generate.report=false
+allure.open.afterExecution=false
 allure.results.directory=Test-Output/Reports/Allure/allure-results
-
-# Directory for generated Allure reports
 allure.report.directory=Test-Output/Reports/Allure/allure-report
+allure.report.name={suite}-{timestamp}
 ```
 
-### Key Settings
-
-| Property | Description | Default |
+| Property | Meaning | Default |
 |----------|-------------|---------|
-| `allure.generate.report` | Enable Allure report generation | true |
-| `allure.open.afterExecution` | Auto-open report after test run | true |
-| `allure.results.directory` | Directory for results data | Test-Output/Reports/Allure/allure-results |
-| `allure.report.directory` | Directory for generated report | Test-Output/Reports/Allure/allure-report |
+| `allure.generate.report` | Create the HTML report after the run | false |
+| `allure.open.afterExecution` | Also open the report | false |
+| `allure.results.directory` | Folder of the raw results | Test-Output/Reports/Allure/allure-results |
+| `allure.report.directory` | Folder of the HTML report | Test-Output/Reports/Allure/allure-report |
+| `allure.report.name` | File name of the report. You can use `{suite}`, `{date}` and `{timestamp}` | `{suite}-{timestamp}` |
 
+## notifications.properties
 
-## Notifications Configuration
-
-The `notifications.properties` file configures the test reporting system for email and Slack:
+E-mail and Slack messages after a run:
 
 ```properties
+# false switches off both
 notification.enabled=true
 notification.email.enabled=true
 notification.slack.enabled=false
-# ... other SMTP and webhook settings
 ```
 
-## AI & Codegen Configuration
+See the [Notification Configuration](/notifications/configuration) for all settings.
 
-The `ai-config.properties` file controls self-healing strategies, local AI thresholds, and LLM provider settings:
+## ai-config.properties
+
+Self-healing and the language model:
 
 ```properties
-# Healing strategy: DISABLED | HEAL_AND_CONTINUE | HEAL_AND_NOTIFY | SUGGEST_ONLY
-ai.healing.strategy=DISABLED
+# DISABLED, HEAL_AND_CONTINUE, HEAL_AND_NOTIFY or SUGGEST_ONLY
+ai.healing.strategy=HEAL_AND_NOTIFY
 
-# Embedded local AI semantic similarity threshold for Tier-2 healing (0.0 – 1.0)
-ai.onnx.similarityThreshold=0.60
+# CI reports only, LOCAL corrects your page objects, PROPOSAL_ONLY writes a patch file
+ai.execution.mode=CI
 
-# Confidence threshold before a healed locator is stored as a new baseline
-ai.healing.storeThreshold=0.85
-
-# LLM provider for Tier-3 healing: openai | gemini | claude | azure-openai | custom
-ai.llm.provider=
-
-# API key (can reference an environment variable)
-ai.llm.apiKey=${LLM_API_KEY}
-
-# Model to use for LLM-powered healing
+# true asks a language model when the local tiers decline
+ai.tier3.enabled=false
+ai.llm.provider=Gemini
 ai.llm.model=gemini-3.1-flash-lite
 
-# Base URL for the LLM API endpoint
-ai.llm.baseUrl=https://generativelanguage.googleapis.com/v1beta/
+# read from the environment variable, never write the key itself
+ai.llm.apiKey=${LLM_API_KEY}
 ```
 
-See the [Self-Healing guide](/ai/self-healing) for a full list of properties and configuration examples.
+See [Self-Healing](/ai/self-healing) for all settings.
 
-## Using Properties in Tests
+## Read and Change Settings from Code
 
-You can access these properties in your tests through the PropertyHelper:
+`PropertyHelper` needs the path of the file:
 
 ```java
 import Ellithium.Utilities.helpers.PropertyHelper;
 
-// Get a property value
-String timeout = PropertyHelper.getDataFromProperties("config.properties", "defaultElementWaitTimeout");
+String file = "src/main/resources/properties/config.properties";
 
-// Set a property value
-PropertyHelper.setDataToProperties("config.properties", "retryCountOnFailure", "2");
+String timeout = PropertyHelper.getDataFromProperties(file, "defaultElementWaitTimeout");
+PropertyHelper.setDataToProperties(file, "retryCountOnFailure", "2");
 ```

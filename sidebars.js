@@ -48,7 +48,7 @@ const sidebars = {
         {
           type: 'doc',
           id: 'plugins',
-          label: 'Plugin Architecture (SPI)'
+          label: 'Plugins'
         },
         {
           type: 'category',

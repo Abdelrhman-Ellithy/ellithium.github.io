@@ -4,7 +4,7 @@ sidebar_position: 6
 
 # Database Testing
 
-Ellithium provides comprehensive support for both SQL and NoSQL database testing. Queries and updates are executed live against the database with connection pooling, transactional rollback capabilities, and parameterized sanitization — guaranteeing zero stale-data artifacts across test suites.
+Ellithium connects your tests to SQL and NoSQL databases. Every query runs live against the database.
 
 ## Supported Database Types
 
@@ -17,7 +17,30 @@ Ellithium provides comprehensive support for both SQL and NoSQL database testing
 | IBM DB2      |                 |
 | SQLite       |                 |
 
+## Database Libraries
+
+You need this section only if your tests connect to a database. Without one, there is nothing to add.
+
+SQLite comes with Ellithium. If your tests use one of the databases below, add the library of that database to your own `pom.xml`:
+
+| Database | Library |
+| --- | --- |
+| MySQL | `com.mysql:mysql-connector-j` |
+| PostgreSQL | `org.postgresql:postgresql` |
+| SQL Server | `com.microsoft.sqlserver:mssql-jdbc` |
+| Oracle | `com.oracle.database.jdbc:ojdbc8` |
+| IBM DB2 | `com.ibm.db2.jcc:db2jcc` |
+| MongoDB | `org.mongodb:mongo-java-driver` |
+| Redis | `redis.clients:jedis` |
+| Couchbase | `com.couchbase.client:java-client` |
+
+If you forget it, the error message shows the exact dependency with a tested version. Copy it from there.
+
+MongoDB, Redis and Couchbase code does not compile before the library is added, because their types appear in the methods.
+
 ## SQL Database Testing
+
+All classes are in the package `Ellithium.core.DB`.
 
 ### Connecting to SQL Databases
 
@@ -25,8 +48,8 @@ Ellithium provides comprehensive support for both SQL and NoSQL database testing
 // Connect to MySQL database
 SQLDatabaseProvider mysql = new SQLDatabaseProvider(
     SQLDBType.MY_SQL,
-    "username",
-    "password",
+    System.getenv("DB_USER"),
+    System.getenv("DB_PASSWORD"),
     "localhost",
     "3306",
     "test_db"
@@ -35,8 +58,8 @@ SQLDatabaseProvider mysql = new SQLDatabaseProvider(
 // Connect to SQL Server
 SQLDatabaseProvider sqlServer = new SQLDatabaseProvider(
     SQLDBType.SQL_SERVER,
-    "username",
-    "password",
+    System.getenv("DB_USER"),
+    System.getenv("DB_PASSWORD"),
     "localhost",
     "1433",
     "test_db"
@@ -45,8 +68,8 @@ SQLDatabaseProvider sqlServer = new SQLDatabaseProvider(
 // Connect to Oracle with SID
 SQLDatabaseProvider oracleSid = new SQLDatabaseProvider(
     SQLDBType.ORACLE_SID,
-    "username",
-    "password",
+    System.getenv("DB_USER"),
+    System.getenv("DB_PASSWORD"),
     "localhost",
     "1521",
     "ORCL"
@@ -55,8 +78,8 @@ SQLDatabaseProvider oracleSid = new SQLDatabaseProvider(
 // Connect to Oracle with Service Name
 SQLDatabaseProvider oracleService = new SQLDatabaseProvider(
     SQLDBType.ORACLE_SERVICE_NAME,
-    "username",
-    "password",
+    System.getenv("DB_USER"),
+    System.getenv("DB_PASSWORD"),
     "localhost",
     "1521",
     "service_name"
@@ -69,37 +92,65 @@ SQLDatabaseProvider sqlite = new SQLDatabaseProvider(
 );
 ```
 
-### Executing SQL Queries
+Every value is text, the port as well. SQLite creates the file if it does not exist, but not its folder.
+
+### Reading Data
 
 ```java
-// Execute SELECT query
-ResultSet resultSet = mysql.executeQuery("SELECT * FROM users WHERE status = 'active'");
-
-// Process results
-while (resultSet.next()) {
-    String username = resultSet.getString("username");
-    String email = resultSet.getString("email");
-    // Process data
+// Every row that matches
+CachedRowSet users = mysql.executeQuery("SELECT username, email FROM users WHERE status = 'active'");
+while (users.next()) {
+    String username = users.getString("username");
+    String email = users.getString("email");
 }
 
-// Execute UPDATE/INSERT/DELETE query
-int rowsAffected = mysql.executeUpdate("UPDATE users SET status = 'inactive' WHERE last_login < '2023-01-01'");
+// Number of rows in a table
+int userCount = mysql.getRowCount("users");
 
-// Execute stored procedure
-ResultSet procResult = mysql.executeStoredProcedure("GetUserDetails", Map.of("userId", 123));
+// Structure of a table
+List<String> columns = mysql.getColumnNames("users");
+Map<String, String> types = mysql.getColumnDataTypes("users");
+List<String> keys = mysql.getPrimaryKeys("users");
 ```
 
-### Advanced SQL Operations
+`executeQuery` declares `SQLException`, so add `throws SQLException` to your test method.
+
+### Changing Data
 
 ```java
-// Batch operations
-List<String> queries = Arrays.asList(
-    "INSERT INTO users (name, email) VALUES ('John', 'john@example.com')",
-    "INSERT INTO users (name, email) VALUES ('Jane', 'jane@example.com')"
-);
-mysql.executeBatch(queries);
+// true if at least one row changed
+boolean changed = mysql.executeUpdate("UPDATE users SET status = 'inactive' WHERE last_login < '2026-01-01'");
 
-// Transaction management
+// Many rows with one statement, returns the number of rows
+int inserted = mysql.executeBatchInsert(
+    "INSERT INTO users (name, email) VALUES (?, ?)",
+    List.of(
+        List.of("Test User", "test.user@example.com"),
+        List.of("Second User", "second.user@example.com")));
+```
+
+`executeUpdate` returns `false` for statements that change no rows, such as `CREATE TABLE`. A failed statement throws `SQLRuntimeException`.
+
+### Values from Outside
+
+Do not build SQL text from values that come from outside. Use a prepared statement inside a transaction:
+
+```java
+String status = mysql.executeInTransaction(connection -> {
+    try (PreparedStatement query = connection.prepareStatement("SELECT status FROM orders WHERE id = ?")) {
+        query.setInt(1, 42);
+        try (ResultSet row = query.executeQuery()) {
+            return row.next() ? row.getString("status") : null;
+        }
+    }
+});
+```
+
+### Transactions
+
+`executeInTransaction` saves the changes at the end, and takes them back if something fails. You can also control it yourself:
+
+```java
 mysql.beginTransaction();
 try {
     mysql.executeUpdate("UPDATE accounts SET balance = balance - 100 WHERE id = 1");
@@ -111,161 +162,105 @@ try {
 }
 ```
 
+### Closing
+
+```java
+mysql.closeConnection();
+```
+
+Call it in `@AfterClass(alwaysRun = true)`.
+
 ## NoSQL Database Testing
 
 ### MongoDB
 
 ```java
-// Connect to MongoDB with caching configuration
-MongoDatabaseProvider mongo = new MongoDatabaseProvider(
-    "mongodb://localhost:27017",
-    "test_db",
-    30,  // Cache TTL in minutes
-    1000 // Maximum cache size
-);
+MongoDatabaseProvider mongo = new MongoDatabaseProvider("mongodb://localhost:27017", "test_db");
 
-// Connect to MongoDB using a default collection
-MongoDatabaseProvider mongoWithDefault = new MongoDatabaseProvider(
-    "mongodb://localhost:27017",
-    "test_db",
-    30,
-    1000,
-    "users_collection" // default collection name
-);
-
-// Dependency-injection constructor (useful for unit testing with mocks)
-MongoDatabaseProvider mongoDI = new MongoDatabaseProvider(
-    mongoClient,     // pre-configured or mocked MongoClient
-    mongoDatabase,   // pre-configured or mocked MongoDatabase
-    queryResultCache // Caffeine Cache instance
-);
-
-// DI constructor with a custom default collection name
-MongoDatabaseProvider mongoDIWithDefault = new MongoDatabaseProvider(
-    mongoClient,
-    mongoDatabase,
-    queryResultCache,
-    "users_collection" // default collection name
-);
-
-// Insert document
-Document user = new Document("name", "John Doe")
-    .append("email", "john@example.com")
-    .append("age", 30);
+// Insert a document
+Document user = new Document("_id", "user123")
+    .append("name", "Test User")
+    .append("email", "test.user@example.com");
 mongo.insertDocument("users", user);
 
-// Get document by ID
-Optional<Document> userDoc = mongo.getDocument("users", "user123");
+// Read it by its id
+Optional<Document> saved = mongo.getDocument("users", "user123");
 
-// Update document
-Bson update = new Document("$set", new Document("status", "active"));
-mongo.updateDocument("users", "user123", update);
+// Change it
+mongo.updateDocument("users", "user123", new Document("$set", new Document("status", "active")));
 
-// Delete document
+// Delete it
 mongo.deleteDocument("users", "user123");
 
-// Create index
-mongo.createIndex("users", "email", true); // unique index on email field
+// Unique index on a field
+mongo.createIndex("users", "email", true);
 
-// Health check
-boolean isHealthy = mongo.isHealthy();
+// The MongoDB collection, for everything else
+long total = mongo.getCollection("users").countDocuments();
+
+mongo.closeConnection();
 ```
 
 ### Couchbase
 
 ```java
-// Connect to Couchbase
 CouchbaseDatabaseProvider couchbase = new CouchbaseDatabaseProvider(
     "couchbase://localhost",
-    "username",
-    "password",
-    "default"
+    System.getenv("DB_USER"),
+    System.getenv("DB_PASSWORD"),
+    "default"   // bucket
 );
 
-// Insert document
-JsonObject user = JsonObject.create()
+// Insert a document, or replace the one with the same id
+couchbase.upsert("user::1234", com.couchbase.client.java.json.JsonObject.create()
     .put("type", "user")
-    .put("name", "John Doe")
-    .put("email", "john@example.com");
-couchbase.upsertDocument("user::1234", user);
+    .put("name", "Test User"));
 
-// Get document
-JsonObject result = couchbase.getDocument("user::1234");
+// Read it
+boolean found = couchbase.get("user::1234").isPresent();
 
-// Query documents live
-String query = "SELECT * FROM default WHERE type = 'user'";
-List<JsonObject> users = couchbase.query(query);
+// Query
+Object users = couchbase.executeQuery("SELECT * FROM `default` WHERE type = 'user'");
 
-// Health check
-boolean isHealthy = couchbase.isHealthy();
+couchbase.delete("user::1234");
+couchbase.closeConnection();
 ```
 
 ### Redis
 
 ```java
-// Connect to Redis using host and port, or a URI connection string
 RedisDatabaseProvider redis = new RedisDatabaseProvider("localhost", 6379);
-// Alternatively: new RedisDatabaseProvider("redis://localhost:6379");
 
-// Set key-value
-redis.set("user:1234:name", "John Doe");
-redis.set("user:1234:email", "john@example.com", 3600); // with expiration (seconds)
-
-// Get value
+// Text, with and without an end time in seconds
+redis.set("user:1234:name", "Test User");
+redis.setWithExpiry("user:1234:session", "abc", 3600);
 String name = redis.get("user:1234:name");
 
-// Check if key exists
-boolean exists = redis.exists("user:1234:email");
+// Hash
+redis.hset("user:1234", Map.of("name", "Test User", "status", "active"));
+Map<String, String> fields = redis.hgetAll("user:1234");
 
-// Delete key
+// List and set
+redis.lpush("recent_users", "user:1234");
+List<String> recent = redis.lrange("recent_users", 0, -1);
+redis.sadd("roles", "admin", "editor");
+Set<String> roles = redis.smembers("roles");
+
+// Key
+boolean exists = redis.exists("user:1234:name");
 redis.delete("user:1234:name");
 
-// Work with lists
-redis.listPush("recent_users", "user:1234");
-List<String> users = redis.listRange("recent_users", 0, -1);
-
-// Health check
-boolean isHealthy = redis.isHealthy();
+redis.closeConnection();
 ```
 
-## Live Execution & Security Hardening
-
-Ellithium executes all database queries and commands directly against the database with zero caching layer, ensuring test isolation and deterministic assertions:
-
-### Why Zero Database Caching?
-In automated test suites, tests frequently mutate state (creating users, placing orders, updating records). In-memory caching risks serving stale data to subsequent assertions or across parallel worker threads. By removing intermediate caching:
-- Every query returns the exact, ground-truth database state at that millisecond.
-- Tests can safely run concurrently in isolated test containers without cache-invalidation bugs.
-- Eliminates heavy third-party cache dependencies for a leaner, faster classpath.
-
-### SQL Parameter Sanitization & Injection Defense
-All SQL operations support parameterized queries to prevent SQL injection vulnerabilities and handle character escaping automatically:
+### For All Three
 
 ```java
-// Safe parameterized query
-List<Map<String, Object>> users = mysql.executeQuery(
-    "SELECT id, username, email FROM users WHERE status = ? AND age >= ?",
-    "ACTIVE", 18
-);
-
-// Parameterized update
-int rowsAffected = mysql.executeUpdate(
-    "UPDATE accounts SET balance = balance - ? WHERE account_id = ?",
-    500.0, "ACC-9921"
-);
+boolean healthy = mongo.isHealthy();
 ```
 
-### Transaction Management
-Support for atomic transactions with automatic rollback on assertion failure:
+`isHealthy()` checks the connection. `exists(key)` and `delete(key)` work the same way for all three. For MongoDB, give the provider a default collection as the third value of the constructor first.
 
-```java
-try {
-    mysql.beginTransaction();
-    mysql.executeUpdate("UPDATE inventory SET qty = qty - 1 WHERE item_id = ?", "SKU-01");
-    mysql.executeUpdate("INSERT INTO order_items (order_id, item_id) VALUES (?, ?)", "ORD-1", "SKU-01");
-    mysql.commitTransaction();
-} catch (Exception e) {
-    mysql.rollbackTransaction();
-    throw e;
-}
-```
+## Results Are Not Cached
+
+Earlier versions kept query results in memory. This was removed, because a test must see the current data. The methods `clearCache`, `clearAllCaches`, `addToCache` and `getFromCache` still exist, so old code compiles, but they do nothing.

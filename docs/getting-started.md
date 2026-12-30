@@ -4,56 +4,59 @@ sidebar_position: 2
 
 # Getting Started
 
-Set up Ellithium in your project with these simple steps.
-
 ## Prerequisites
+
 - Java Development Kit (JDK) 25
-- Maven 3.8.1+ (3.9.9 recommended)
-- Your favorite IDE (IntelliJ IDEA recommended)
+- Maven 3.9.9 or newer
+- An IDE, for example IntelliJ IDEA
 
 ## Quick Start
 
-### 1. Add Dependency
-Add to your `pom.xml`:
+### 1. Add the Dependency
 
 ```xml
 <dependency>
     <groupId>io.github.abdelrhman-ellithy</groupId>
     <artifactId>ellithium</artifactId>
-    <version>3.3.0</version>
+    <version>3.4.0</version>
 </dependency>
 ```
-### 2. follow the instruction to installation and project setup
-- [Installation ](installation.md)
 
-### 3. Initialize Project
-Run in terminal:
+### 2. Set Up the Project
+
+The dependency alone is not enough: the reports and the healing start from two plugins. Copy the complete `pom.xml` from the [Installation](installation.md) page.
+
+### 3. Run
+
 ```bash
 mvn clean test
 ```
 
+The first run creates the settings files in `src/main/resources/properties`. Reports, logs, screenshots and videos go to `Test-Output`.
+
 ## Next Steps
 
-After installing Ellithium, you can start exploring its capabilities:
-
-- [Learn about Driver Creation](driverfactory) - Set up WebDriver instances for browser automation
-- [Explore Testing Modes](test-modes) - Choose between BDD and default testing approaches 
-- [Discover Utility Libraries](utilities) - Simplify tasks with the built-in utilities
+- [Create a driver](driverfactory) for a browser or a phone
+- [Choose a testing mode](test-modes): Cucumber or TestNG
+- [Configure self-healing](/ai/self-healing)
+- [Use the utility libraries](utilities)
 
 ### Utility Essentials
 
-The Ellithium framework includes a rich set of utilities to speed up your test automation development:
-
 ```java
+import Ellithium.Utilities.assertion.AssertionExecutor;
+import Ellithium.Utilities.generators.TestDataGenerator;
+import Ellithium.Utilities.helpers.JsonHelper;
+
 // Generate test data
 String name = TestDataGenerator.getRandomFullName();
 String email = TestDataGenerator.getRandomEmail();
 
-// Perform assertions with detailed reporting
-AssertionExecutor.hard.assertTrue(user.isActive(), "User should be active");
+// Check values, every check appears in the report
+AssertionExecutor.hard.assertContains(email, "@");
 
-// Work with various file formats
-List<Map<String, String>> testData = JsonHelper.getJsonData("test-data.json");
+// Read test data from a file
+List<Map<String, String>> testData = JsonHelper.getJsonData("src/test/resources/TestData/users.json");
 ```
 
-[Learn more about Utilities →](utilities)
+[Learn more about utilities →](utilities)

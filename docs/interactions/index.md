@@ -51,7 +51,7 @@ actions.navigation().navigateToUrl("https://example.com/login");
 
 // Fill login form
 actions.elements().sendData(By.id("username"), "testuser", 10, 500);
-actions.elements().sendData(By.id("password"), "password123", 10, 500);
+actions.elements().sendData(By.id("password"), System.getenv("TEST_PASSWORD"), 10, 500);
 
 // Click login button
 actions.elements().clickOnElement(By.id("loginButton"), 10, 500);

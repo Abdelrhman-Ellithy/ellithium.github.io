@@ -2,172 +2,90 @@
 sidebar_position: 4
 ---
 
-# Plugin Architecture (SPI)
+# Plugins
 
-Ellithium features a modern, zero-reflection native plugin architecture based on Java's standard [`ServiceLoader`](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/ServiceLoader.html) Service Provider Interface (SPI).
+A plugin is your own class that Ellithium calls at certain moments: when a browser opens, when a test starts or ends, and when something is written to the report. Use it to send results to another system, to measure times or to prepare your environment, without a change in Ellithium.
 
-This allows developers and QA engineers to hook into test execution lifecycles, driver allocation events, and reporting backends without modifying framework internals or incurring reflection performance penalties.
+| Interface | Called when |
+| --- | --- |
+| `TestLifecyclePlugin` | a suite starts or ends, and a test starts, passes, fails or is skipped |
+| `DriverLifecyclePlugin` | a browser or a device session is opened or closed |
+| `ReportingPlugin` | a step or a file is added to the report |
 
-## Why Zero-Reflection SPI?
+All of them are in the package `Ellithium.core.spi`. Every method has an empty default, so you write only the ones you need.
 
-- **Ahead-Of-Time (AOT) Native Image Ready**: Completely compatible with GraalVM Native Image compilation and instant cold starts without complex reflection-config JSON manifests.
-- **Type-Safe & Decoupled**: Clean interface contracts with compile-time verification.
-- **Priority-Ordered**: Plugins define their relative execution order via `getOrder()`.
-- **Automatic Discovery**: Discovered automatically on the classpath via standard `META-INF/services/`.
+## Write a Plugin
 
----
-
-## Core Plugin Interfaces
-
-All plugins implement [`EllithiumPlugin`](file:///C:/Users/lenovo/IdeaProjects/Ellithium-projects/Ellithium/src/main/java/Ellithium/core/spi/EllithiumPlugin.java) or one of its specialized sub-interfaces:
-
-```
-EllithiumPlugin (Base contract)
- ├── DriverLifecyclePlugin  (Driver creation & quit events)
- ├── TestLifecyclePlugin    (Suite & test execution lifecycle)
- └── ReportingPlugin        (Log steps, attachments, & custom sinks)
-```
-
-### 1. `DriverLifecyclePlugin`
-
-Monitors WebDriver allocations, configuration inspectability, and teardowns:
+This plugin reports slow tests and counts the opened browsers:
 
 ```java
-package Ellithium.core.spi;
+package plugins;
 
 import Ellithium.core.driver.DriverConfiguration;
-import org.openqa.selenium.WebDriver;
-
-public interface DriverLifecyclePlugin extends EllithiumPlugin {
-    default void onDriverCreated(WebDriver driver, DriverConfiguration config) {}
-    default void onDriverQuit(WebDriver driver) {}
-}
-```
-
-### 2. `TestLifecyclePlugin`
-
-Listens to test suites, individual test methods, outcomes, and execution durations:
-
-```java
-package Ellithium.core.spi;
-
-public interface TestLifecyclePlugin extends EllithiumPlugin {
-    default void onSuiteStart(String suiteName) {}
-    default void onSuiteFinish(String suiteName) {}
-    default void onTestStart(String testId, String testName) {}
-    default void onTestSuccess(String testId, String testName, long durationMs) {}
-    default void onTestFailure(String testId, String testName, Throwable cause, long durationMs) {}
-    default void onTestSkipped(String testId, String testName, Throwable cause) {}
-}
-```
-
-### 3. `ReportingPlugin`
-
-Receives real-time log steps, screenshots, videos, and diagnostic telemetry payloads:
-
-```java
-package Ellithium.core.spi;
-
 import Ellithium.core.logging.LogLevel;
-
-public interface ReportingPlugin extends EllithiumPlugin {
-    default void logStep(String stepName, LogLevel level, String details) {}
-    default void attachArtifact(String name, String mimeType, byte[] data) {}
-    default void flush() {}
-}
-```
-
----
-
-## Creating a Custom Plugin
-
-### Example: Execution Audit & Metrics Plugin
-
-Create a class implementing the desired plugin interface:
-
-```java
-package com.company.automation.plugins;
-
-import Ellithium.core.driver.DriverConfiguration;
+import Ellithium.core.reporting.Reporter;
 import Ellithium.core.spi.DriverLifecyclePlugin;
 import Ellithium.core.spi.TestLifecyclePlugin;
 import org.openqa.selenium.WebDriver;
 
-public class PerformanceMetricsPlugin implements TestLifecyclePlugin, DriverLifecyclePlugin {
+import java.util.concurrent.atomic.AtomicInteger;
 
-    @Override
-    public String getName() {
-        return "PerformanceMetricsPlugin";
-    }
-
-    @Override
-    public int getOrder() {
-        return 10; // Execution order (lower runs first)
-    }
-
-    @Override
-    public void onInitialize() {
-        System.out.println("[Plugin] PerformanceMetricsPlugin initialized.");
-    }
+public class SlowTestPlugin implements TestLifecyclePlugin, DriverLifecyclePlugin {
+    private static final AtomicInteger OPENED = new AtomicInteger();
 
     @Override
     public void onDriverCreated(WebDriver driver, DriverConfiguration config) {
-        System.out.println("[Plugin] Driver spawned: " + config.getDriverType());
-    }
-
-    @Override
-    public void onTestStart(String testId, String testName) {
-        System.out.println("[Plugin] Test started: " + testName);
+        OPENED.incrementAndGet();
     }
 
     @Override
     public void onTestSuccess(String testId, String testName, long durationMs) {
-        if (durationMs > 5000) {
-            System.err.println("[WARN] Test " + testName + " was slow (" + durationMs + " ms)!");
+        if (durationMs > 30_000) {
+            Reporter.log("Slow test: " + testName + " took " + durationMs / 1000 + " seconds", LogLevel.WARN);
         }
     }
 
     @Override
-    public void onDriverQuit(WebDriver driver) {
-        System.out.println("[Plugin] Driver quitting.");
+    public void onSuiteFinish(String suiteName) {
+        Reporter.log("Opened browsers: " + OPENED.get(), LogLevel.INFO_BLUE);
     }
 }
 ```
 
----
+An error inside a plugin is written to the log and does not stop your tests.
 
-## Registering Plugins
+## Register It
 
-### Option A: Standard Java SPI (Recommended)
+Create one text file for each interface that your class implements, and write the full name of the class into it:
 
-Register the plugin using standard Java ServiceLoader files in `src/main/resources/META-INF/services/`:
-
-Create the file:
-`src/main/resources/META-INF/services/Ellithium.core.spi.DriverLifecyclePlugin`
-
-Add the fully-qualified class name:
 ```
-com.company.automation.plugins.PerformanceMetricsPlugin
+src/main/resources/META-INF/services/
+├── Ellithium.core.spi.TestLifecyclePlugin      # content: plugins.SlowTestPlugin
+└── Ellithium.core.spi.DriverLifecyclePlugin    # content: plugins.SlowTestPlugin
 ```
 
-Create the file:
-`src/main/resources/META-INF/services/Ellithium.core.spi.TestLifecyclePlugin`
+Ellithium finds these files by itself. It creates one object for each file, so keep shared values in `static` fields, as in the example.
 
-Add the fully-qualified class name:
-```
-com.company.automation.plugins.PerformanceMetricsPlugin
-```
-
-Upon framework startup, `PluginRegistry` automatically discovers and loads your plugin.
-
-### Option B: Programmatic Registration
-
-You can also register plugins programmatically at runtime before running your suites:
+You can also register a plugin in code, before the tests start:
 
 ```java
 import Ellithium.core.spi.PluginRegistry;
-import com.company.automation.plugins.PerformanceMetricsPlugin;
 
-PerformanceMetricsPlugin plugin = new PerformanceMetricsPlugin();
-PluginRegistry.getInstance().registerPlugin(plugin);
+PluginRegistry.getInstance().registerPlugin(new SlowTestPlugin());
 ```
+
+## Order and Switches
+
+```java
+@Override
+public int getOrder() {
+    return 10;   // lower numbers are called first, the default is 0
+}
+
+@Override
+public boolean isEnabled() {
+    return !"false".equals(System.getenv("SLOW_TEST_REPORT"));
+}
+```
+
+`onInitialize()` is called once when the plugin is loaded, and `onShutdown()` at the end of the run.

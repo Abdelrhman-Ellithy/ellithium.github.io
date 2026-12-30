@@ -120,4 +120,13 @@ User user = JsonHelper.parseJsonToObject("data/user.json", User.class);
 List<Product> products = JsonHelper.parseJsonToList("data/products.json", Product.class);
 ```
 
-The `JsonHelper` class automatically handles error logging through the Ellithium reporting system, making it easy to track JSON-related operations and diagnose issues when working with JSON data. 
+## Errors
+
+A missing or broken file throws a `FileHelperException`, so the test stops at the real cause:
+
+```java
+// Throws FileHelperException, because the file does not exist
+List<Map<String, String>> users = JsonHelper.getJsonData("data/missing.json");
+```
+
+You do not need a try block for this. The reason is also in the log.

@@ -12,7 +12,7 @@ Ellithium is officially recognized in the Selenium Ecosystem as a recommended te
 | :---: |:---: |:---: |:---: |
 | ✅  |✅  |✅   |✅  |
 
-### Supported Database Types with Caching
+### Supported Database Types
 
 |Mongo | Couchbase |Redis | MySQL| SQL Server | Oracle | IBM DB2| PostgreSQL|SQLite |
 | :---: |:---: |:---: |:---: |:---: |:---: |:---: |:---: |:---: |
@@ -29,7 +29,7 @@ Ellithium is officially recognized in the Selenium Ecosystem as a recommended te
 - **Unified API**: Consistent API for all testing platforms (Web, Mobile, API)
 - **Thread-Safe Driver Management**: Built-in thread safety for parallel test execution
 - **Powerful Synchronization**: Intelligent wait mechanisms and timeout management
-- **Database Support**: Comprehensive database support with built-in caching
+- **Database Support**: SQL and NoSQL databases; SQLite is built in, the others need one extra dependency
 - **BDD and Default Testing**: Support for both Cucumber BDD and TestNG modes
 - **Rich Reporting**: Detailed test reports with Allure integration
 
@@ -60,14 +60,14 @@ The framework includes powerful utility libraries for:
 
 ### Prerequisites
 
-- Node.js version 16.14 or above
+- Node.js version 20 or above
 - npm or yarn package manager
 
 ### Local Development
 
 1. Clone the repository:
 ```bash
-git clone https://github.com/yourusername/ellithium.github.io.git
+git clone https://github.com/Abdelrhman-Ellithy/ellithium.github.io.git
 cd ellithium.github.io
 ```
 

@@ -176,19 +176,16 @@ boolean areEqual = PDFHelper.comparePdfFiles(
 );
 ```
 
-## Error Handling
+## Errors
 
-The `PDFHelper` class incorporates robust error handling and logging through the Ellithium reporting system. All operations log their status, making it easy to trace PDF operations during test execution.
+A missing or broken file throws a `FileHelperException`, so the test stops at the real cause:
 
 ```java
-// All methods include proper error handling and logging
-try {
-    String content = PDFHelper.readPdf("nonexistent.pdf");
-    // Logs: "File does not exist: nonexistent.pdf"
-} catch (Exception e) {
-    // Additional error handling if needed
-}
+// Throws FileHelperException, because the file does not exist
+String content = PDFHelper.readPdf("documents/missing.pdf");
 ```
+
+You do not need a try block for this. The reason is also in the log.
 
 ## Performance Considerations
 

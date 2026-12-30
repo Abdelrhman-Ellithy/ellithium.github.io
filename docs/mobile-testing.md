@@ -12,20 +12,23 @@ Ellithium provides a unified interaction API that works for both web and mobile 
 
 - [Element Actions](interactions/element-actions) - Basic element interactions like click, type, etc.
 - [Mobile Actions](interactions/mobile-actions) - Unified cross-platform and platform-specific gestures (swipe, tap, pinch, native keys).
-- [Keyboard Actions](interactions/key-press-actions) - Keyboard operations for web.
+- [Key Press Actions](interactions/key-press-actions) - Android keys such as BACK and HOME.
 
-For a complete overview of all interactions, see the [Interactions Overview](interactions/interactions) page.
+For a complete overview of all interactions, see the [Interactions Overview](/interactions) page.
 
 These classes can be accessed through the `DriverActions` class:
 
 ```java
-// Initialize DriverActions with mobile driver
-DriverActions actions = new DriverActions(driver);
+import io.appium.java_client.android.nativekey.AndroidKey;
+import io.appium.java_client.android.nativekey.KeyEvent;
+
+// "driver" is an AndroidDriver or an IOSDriver
+DriverActions<AndroidDriver> actions = new DriverActions<>(driver);
 
 // Use the same element interaction API for mobile
 actions.elements().clickOnElement(By.id("login_button"));
 actions.elements().sendData(By.id("username_field"), "testuser");
-actions.elements().waitForElementToBeVisible(By.id("progress_indicator"));
+actions.waits().waitForElementToBeVisible(By.id("progress_indicator"));
 
 // Cross-platform gesture
 actions.mobileActions().swipe("up", By.id("list_container"));
@@ -63,16 +66,16 @@ import Ellithium.core.driver.CloudProviderType;
 // Upload from a local file path — returns the cloud app URL or ID
 String appId = CloudAppUploader.uploadApp(
     CloudProviderType.BROWSERSTACK,
-    "your_username",
-    "your_access_key",
+    System.getenv("BROWSERSTACK_USERNAME"),
+    System.getenv("BROWSERSTACK_ACCESS_KEY"),
     "/path/to/app.apk"
 );
 
 // Upload from a local file path with a custom app ID (BrowserStack custom_id)
 String appIdCustom = CloudAppUploader.uploadApp(
     CloudProviderType.BROWSERSTACK,
-    "your_username",
-    "your_access_key",
+    System.getenv("BROWSERSTACK_USERNAME"),
+    System.getenv("BROWSERSTACK_ACCESS_KEY"),
     "/path/to/app.apk",
     "MyAndroidApp"
 );
@@ -81,8 +84,8 @@ String appIdCustom = CloudAppUploader.uploadApp(
 byte[] appBytes = Files.readAllBytes(Paths.get("/path/to/app.apk"));
 String appIdBytes = CloudAppUploader.uploadApp(
     CloudProviderType.SAUCE_LABS,
-    "your_username",
-    "your_access_key",
+    System.getenv("SAUCE_USERNAME"),
+    System.getenv("SAUCE_ACCESS_KEY"),
     appBytes,
     "app.apk"
 );
@@ -90,117 +93,81 @@ String appIdBytes = CloudAppUploader.uploadApp(
 // Delete a previously uploaded app
 boolean deleted = CloudAppUploader.deleteApp(
     CloudProviderType.BROWSERSTACK,
-    "your_username",
-    "your_access_key",
+    System.getenv("BROWSERSTACK_USERNAME"),
+    System.getenv("BROWSERSTACK_ACCESS_KEY"),
     "bs://app-id-to-delete"
 );
 
 // Pass the returned appId to your cloud driver configuration
 CloudMobileDriverConfig cloudConfig = new CloudMobileDriverConfig()
     .setCloudProvider(CloudProviderType.BROWSERSTACK)
-    .setUsername("your_username")
-    .setAccessKey("your_access_key")
+    .setUsername(System.getenv("BROWSERSTACK_USERNAME"))
+    .setAccessKey(System.getenv("BROWSERSTACK_ACCESS_KEY"))
     .setDriverType(MobileDriverType.Android)
     .setApp(appId);
 ```
 
 ## Android Testing
 
-### Creating Android Driver
-
 ```java
-// Basic Android driver setup
-DesiredCapabilities capabilities = new DesiredCapabilities();
-capabilities.setCapability(MobileCapabilityType.PLATFORM_NAME, "Android");
-capabilities.setCapability(MobileCapabilityType.DEVICE_NAME, "Pixel 6");
-capabilities.setCapability(MobileCapabilityType.APP, "/path/to/app.apk");
-capabilities.setCapability(MobileCapabilityType.AUTOMATION_NAME, "UiAutomator2");
-
-AndroidDriver driver = DriverFactory.getNewMobileDriver(
-    MobileDriverType.Android,
-    new URL("http://localhost:4723"),
-    capabilities
-);
+AndroidDriver driver = DriverFactory.getNewDriver(
+    new MobileDriverConfig(MobileDriverType.Android, URI.create("http://127.0.0.1:4723").toURL())
+        .setDeviceName("Pixel 8")
+        .setApp("/path/to/app.apk"));
 ```
 
-### Advanced Android Configuration
+With more options, for an app that is already installed:
 
 ```java
-// Extended capabilities
-DesiredCapabilities capabilities = new DesiredCapabilities();
-capabilities.setCapability(MobileCapabilityType.PLATFORM_NAME, "Android");
-capabilities.setCapability(MobileCapabilityType.PLATFORM_VERSION, "12");
-capabilities.setCapability(MobileCapabilityType.DEVICE_NAME, "Pixel 6");
-capabilities.setCapability(MobileCapabilityType.APP, "/path/to/app.apk");
-capabilities.setCapability(MobileCapabilityType.AUTOMATION_NAME, "UiAutomator2");
-capabilities.setCapability(MobileCapabilityType.NEW_COMMAND_TIMEOUT, 60);
-capabilities.setCapability("appPackage", "com.example.app");
-capabilities.setCapability("appActivity", "com.example.app.MainActivity");
-capabilities.setCapability("noReset", false);
-capabilities.setCapability("fullReset", true);
-
-AndroidDriver driver = DriverFactory.getNewMobileDriver(
-    MobileDriverType.Android,
-    new URL("http://localhost:4723"),
-    capabilities
-);
+AndroidDriver driver = DriverFactory.getNewDriver(
+    new MobileDriverConfig(MobileDriverType.Android, URI.create("http://127.0.0.1:4723").toURL())
+        .setDeviceName("Pixel 8")
+        .setPlatformVersion("15")
+        .setAutomationName("UiAutomator2")
+        .setAppPackage("com.example.app")
+        .setAppActivity("com.example.app.MainActivity")
+        .setNoReset(true)
+        .setNewCommandTimeout(60));
 ```
 
 ## iOS Testing
 
-### Creating iOS Driver
-
 ```java
-// Basic iOS driver setup
-DesiredCapabilities capabilities = new DesiredCapabilities();
-capabilities.setCapability(MobileCapabilityType.PLATFORM_NAME, "iOS");
-capabilities.setCapability(MobileCapabilityType.DEVICE_NAME, "iPhone 13");
-capabilities.setCapability(MobileCapabilityType.APP, "/path/to/app.ipa");
-capabilities.setCapability(MobileCapabilityType.AUTOMATION_NAME, "XCUITest");
-
-IOSDriver driver = DriverFactory.getNewMobileDriver(
-    MobileDriverType.IOS,
-    new URL("http://localhost:4723"),
-    capabilities
-);
+IOSDriver driver = DriverFactory.getNewDriver(
+    new MobileDriverConfig(MobileDriverType.IOS, URI.create("http://127.0.0.1:4723").toURL())
+        .setDeviceName("iPhone 16")
+        .setApp("/path/to/app.ipa"));
 ```
 
-### Advanced iOS Configuration
+With more options:
 
 ```java
-// Extended capabilities
-DesiredCapabilities capabilities = new DesiredCapabilities();
-capabilities.setCapability(MobileCapabilityType.PLATFORM_NAME, "iOS");
-capabilities.setCapability(MobileCapabilityType.PLATFORM_VERSION, "15.0");
-capabilities.setCapability(MobileCapabilityType.DEVICE_NAME, "iPhone 13");
-capabilities.setCapability(MobileCapabilityType.UDID, "auto");
-capabilities.setCapability(MobileCapabilityType.APP, "/path/to/app.ipa");
-capabilities.setCapability(MobileCapabilityType.AUTOMATION_NAME, "XCUITest");
-capabilities.setCapability(MobileCapabilityType.NEW_COMMAND_TIMEOUT, 60);
-capabilities.setCapability("bundleId", "com.example.app");
-capabilities.setCapability("noReset", false);
-capabilities.setCapability("fullReset", true);
-capabilities.setCapability("wdaLocalPort", 8100);
-
-IOSDriver driver = DriverFactory.getNewMobileDriver(
-    MobileDriverType.IOS,
-    new URL("http://localhost:4723"),
-    capabilities
-);
+IOSDriver driver = DriverFactory.getNewDriver(
+    new MobileDriverConfig(MobileDriverType.IOS, URI.create("http://127.0.0.1:4723").toURL())
+        .setDeviceName("iPhone 16")
+        .setPlatformVersion("18.0")
+        .setAutomationName("XCUITest")
+        .setUdid("auto")
+        .setBundleId("com.example.app")
+        .setNoReset(true)
+        .setNewCommandTimeout(60)
+        .setWdaLocalPort(8100));
 ```
+
+For a capability without its own method, use `.addCapability("name", value)`.
 
 ## Mobile Element Interactions
 
 Ellithium's `DriverActions` provides a unified API for mobile element interactions, making it easy to work with both Android and iOS:
 
 ```java
-// Initialize DriverActions with mobile driver
-DriverActions actions = new DriverActions(driver);
+// "driver" is an AndroidDriver or an IOSDriver
+DriverActions<AndroidDriver> actions = new DriverActions<>(driver);
 
 // Basic interactions (work for both Android and iOS)
 actions.elements().clickOnElement(By.id("login_button"));
 actions.elements().sendData(By.id("username_field"), "testuser");
-actions.elements().waitForElementToBeVisible(By.id("progress_indicator"));
+actions.waits().waitForElementToBeVisible(By.id("progress_indicator"));
 
 // Cross-platform mobile gestures
 actions.mobileActions().tap(By.id("login_button"));
@@ -218,13 +185,13 @@ actions.mobileActions().longPressAndroidKey(AndroidKey.VOLUME_UP, 500);
 // Android locators
 By androidElement = By.xpath("//android.widget.Button[@text='Login']");
 By androidResourceId = By.id("com.example.app:id/login_button");
-By androidContentDesc = By.AndroidUIAutomator("new UiSelector().description(\"Login\")");
+By androidContentDesc = AppiumBy.androidUIAutomator("new UiSelector().description(\"Login\")");
 
 // iOS locators
 By iosElement = By.xpath("//XCUIElementTypeButton[@name='Login']");
-By iosAccessibilityId = By.AccessibilityId("login_button");
-By iosPredicate = By.iOSNsPredicateString("name == 'Login'");
-By iosClassChain = By.iOSClassChain("**/XCUIElementTypeButton[`name == 'Login'`]");
+By iosAccessibilityId = AppiumBy.accessibilityId("login_button");
+By iosPredicate = AppiumBy.iOSNsPredicateString("name == 'Login'");
+By iosClassChain = AppiumBy.iOSClassChain("**/XCUIElementTypeButton[`name == 'Login'`]");
 ```
 
 ## Context Switching (Native/Web/Hybrid)
@@ -245,6 +212,8 @@ driver.context("NATIVE_APP");
 
 ## Mobile Device Commands
 
+These commands belong to Appium, so call them on the driver:
+
 ```java
 // App management
 driver.terminateApp("com.example.app");
@@ -259,11 +228,8 @@ driver.unlockDevice();
 driver.hideKeyboard();
 
 // Android-specific
-((AndroidDriver) driver).pressKey(new KeyEvent(AndroidKey.BACK));
-((AndroidDriver) driver).openNotifications();
-
-// iOS-specific
-((IOSDriver) driver).shake();
+driver.pressKey(new KeyEvent(AndroidKey.BACK));
+driver.openNotifications();
 ```
 
 ## Page Object Pattern for Mobile

@@ -20,6 +20,7 @@ java.io.File captureScreenshot(String screenshotName);
 void startRecording(String name);
 String stopRecording();              // Returns absolute path to the compiled MP4
 static int pendingCompilations();   // Returns count of async compilations still in progress
+static boolean awaitPendingCompilations(long timeout, TimeUnit unit);   // Waits for them, true if all are finished
 ```
 
 ## Usage
@@ -43,13 +44,17 @@ File shot = screenRecorder.captureScreenshot("LoginPage");
 
 ```java
 public class RecordedLoginTest {
-    private DriverActions actions;
-    private ScreenRecorderActions screenRecorder;
+    private ScreenRecorderActions<WebDriver> screenRecorder;
 
     @BeforeClass
     public void setUp() {
-        actions = new DriverActions(driver);
+        WebDriver driver = DriverFactory.getNewDriver(new LocalDriverConfig(LocalDriverType.Chrome));
         screenRecorder = new ScreenRecorderActions<>(driver);
+    }
+
+    @AfterClass(alwaysRun = true)
+    public void tearDown() {
+        DriverFactory.quitDriver();
     }
 
     @BeforeMethod
@@ -74,21 +79,15 @@ When the driver is created before the `@Test` method begins (e.g., in `@BeforeCl
 | `attachRecordedGUITestExecutionToReport` | `true` | Embeds the MP4 in the Allure report |
 | `attachRecordedGUITestExecutionToReportOnlyOnFailure` | `false` | Only attaches the video when the test fails, reducing report size |
 
-## Asynchronous Non-Blocking Compilation & Allure Pipeline
+## Videos Are Created in the Background
 
-In Ellithium 3.3.0, video encoding is completely non-blocking:
-- **CompletableFuture Pipeline**: When a test finishes, `stopRecording()` schedules the MP4 compilation on a background virtual thread pool, immediately returning execution control without freezing the test runner.
-- **Asynchronous Allure Attachment**: Allure video attachments are scheduled via `Reporter.attachVideoToReportAsync(compilationFuture, ...)` which streams the video into Allure as soon as compilation resolves, without delaying subsequent tests.
-- **Teardown Drain**: Upon suite completion or JVM shutdown, `VideoRecordingManager` automatically drains and awaits all in-flight compilations with a bounded timeout to ensure zero corrupted or missing video attachments.
+A web video is put together after the test, in the background. The next test does not wait for it, and the video appears in the report when it is ready. At the end of the run, Ellithium waits up to 45 seconds for the last videos.
 
-Call `ScreenRecorderActions.pendingCompilations()` at any point to query active background encoding jobs:
+`ScreenRecorderActions.pendingCompilations()` tells how many are still in progress. To wait for them yourself:
 
 ```java
-// Check pending compilations before suite teardown
-int pending = ScreenRecorderActions.pendingCompilations();
-if (pending > 0) {
-    System.out.println(pending + " video(s) still compiling in background...");
-}
+// Give the videos up to one minute to finish
+boolean finished = ScreenRecorderActions.awaitPendingCompilations(1, TimeUnit.MINUTES);
 ```
 
 ## Notes

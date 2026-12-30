@@ -164,18 +164,13 @@ PropertyHelper.setDataToProperties(
 );
 ```
 
-## Error Handling
+## Missing Keys
 
-All methods in the `PropertyHelper` class incorporate robust error handling and logging through the Ellithium reporting system. Operations log their status, making it easy to trace property file operations during test execution.
+`getDataFromProperties` returns `null` when the file or the key is missing, and writes the reason to the log. Use `getOrDefault` when you have a default value:
 
 ```java
-// Error handling example
-try {
-    String value = PropertyHelper.getDataFromProperties("nonexistent.properties", "key");
-    // Logs error: "Error accessing properties file: ..."
-} catch (Exception e) {
-    // Additional error handling if needed
-}
+String value = PropertyHelper.getDataFromProperties("config/app.properties", "missing.key");   // null
+String port = PropertyHelper.getOrDefault("config/app.properties", "server.port", "8080");     // "8080" if missing
 ```
 
 ## Key Order Preservation

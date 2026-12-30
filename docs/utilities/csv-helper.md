@@ -149,20 +149,13 @@ CSVHelper.mergeCsvFiles("data/all_teams.csv", files);
 List<List<String>> rawData = CSVHelper.exportToList("data/employees.csv");
 ```
 
-## Error Handling
+## Errors
 
-The `CSVHelper` class incorporates robust error handling and logging through the Ellithium reporting system. All operations log their status, making it easy to trace CSV operations during test execution.
+A missing or broken file throws a `FileHelperException`, so the test stops at the real cause:
 
 ```java
-// All methods include error logging:
-try {
-    List<Map<String, String>> data = CSVHelper.getCsvData("data/missing.csv");
-    // If file is missing, logs: "CSV file not found: data/missing.csv"
-} catch (Exception e) {
-    // Additional exception handling if needed
-}
+// Throws FileHelperException, because the file does not exist
+List<Map<String, String>> data = CSVHelper.getCsvData("data/missing.csv");
 ```
 
-## Working with Large Files
-
-The `CSVHelper` is designed to efficiently handle large CSV files by using streaming APIs where appropriate. This ensures memory efficiency when working with large datasets. 
+You do not need a try block for this. The reason is also in the log.

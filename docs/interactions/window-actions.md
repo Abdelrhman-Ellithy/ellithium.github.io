@@ -153,4 +153,5 @@ public void handlePopupWindow() {
     // Popup closes automatically, so we're back to main window
     // Verify we're back in main window
     actions.waits().waitForElementToBeVisible(By.id("thankYouMessage"), 10, 200);
-} 
+}
+```

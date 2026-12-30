@@ -103,41 +103,36 @@ actions.elements().scrollIntoView(By.id("footer-section"), 10, 200);   // custom
 All state-check methods return `boolean` and accept optional `(int timeout)` or `(int timeout, int pollingEvery)` overloads.
 
 ```java
-// Is element in the DOM (may not be visible)?
-boolean present  = actions.elements().isElementPresent(By.id("modal"));
-boolean present  = actions.elements().isElementPresent(By.id("modal"), 5, 200);
+// In the DOM, maybe not visible
+boolean present = actions.elements().isElementPresent(By.id("modal"));
 
-// Is element visible on the page?
-boolean visible  = actions.elements().isElementDisplayed(By.id("banner"));
-boolean visible  = actions.elements().isElementDisplayed(By.id("banner"), 5, 200);
+// Visible on the page
+boolean visible = actions.elements().isElementDisplayed(By.id("banner"));
 
-// Is element enabled (not disabled)?
-boolean enabled  = actions.elements().isElementEnabled(By.id("submit"));
-boolean enabled  = actions.elements().isElementEnabled(By.id("submit"), 5, 200);
+// Not disabled
+boolean enabled = actions.elements().isElementEnabled(By.id("submit"));
 
-// Is element selected (checkbox / radio)?
-boolean checked  = actions.elements().isElementSelected(By.id("agree"));
-boolean checked  = actions.elements().isElementSelected(By.id("agree"), 5, 200);
+// Checkbox or radio button is selected
+boolean checked = actions.elements().isElementSelected(By.id("agree"));
 
-// Is element clickable (visible + enabled)?
+// Visible and enabled
 boolean clickable = actions.elements().isElementClickable(By.id("buy-now"));
-boolean clickable = actions.elements().isElementClickable(By.id("buy-now"), 5, 200);
+
+// With a timeout of 5 seconds, checked every 200 milliseconds
+boolean soonVisible = actions.elements().isElementDisplayed(By.id("banner"), 5, 200);
 ```
 
 ## Text and Attribute Checks
 
 ```java
-// Does the element's text contain the given substring?
-boolean hasSale   = actions.elements().isTextContains(By.id("promo-banner"), "SALE");
-boolean hasSale   = actions.elements().isTextContains(By.id("promo-banner"), "SALE", 5, 200);
+// The text contains a part
+boolean hasSale = actions.elements().isTextContains(By.id("promo-banner"), "SALE");
 
-// Does the element's attribute value contain the given substring?
-boolean hasActive = actions.elements().isAttributeContains(By.id("nav"), "class", "active");
-boolean hasActive = actions.elements().isAttributeContains(By.id("nav"), "class", "active", 5, 200);
+// The attribute contains a part
+boolean isActive = actions.elements().isAttributeContains(By.id("nav"), "class", "active");
 
-// Does the element's text exactly equal the expected string?
-boolean exact     = actions.elements().isTextEqual(By.id("status"), "Order Confirmed");
-boolean exact     = actions.elements().isTextEqual(By.id("status"), "Order Confirmed", 5, 200);
+// The text is exactly the same
+boolean confirmed = actions.elements().isTextEqual(By.id("status"), "Order Confirmed");
 ```
 
 ## File Uploads
@@ -208,22 +203,20 @@ TypedLocator submitBtn = new TypedLocator(
     "Checkout Order Button"
 );
 
-// Directly pass to any ElementActions method
-actions.elements().clickOnElement(submitBtn);
+// The actions take a By, so convert it
+actions.elements().clickOnElement(submitBtn.toBy());
 ```
 
+Short forms exist for the common strategies: `TypedLocator.id(..)`, `css(..)`, `xpath(..)`, `name(..)`, `accessibilityId(..)` and `shadow(host, innerCss)`.
+
 ### Fluent Decorators
-- `withFriendlyName(String name)`: Attaches a human-readable label to the locator that appears in Allure steps and log outputs.
-- `withHost(String hostSelector)`: Dynamically binds a shadow or iframe host to the locator.
-- `toBy()` / `get()`: Unwraps into a standard Selenium `By` instance for full interoperability.
+- `withFriendlyName(String name)`: gives the locator a readable name.
+- `withHostSelector(String hostSelector)`: sets the shadow or iframe host.
+- `toBy()` / `get()`: gives the Selenium `By`.
 
-## Error Handling
+## Errors
 
-The class includes comprehensive error handling:
-- Automatic retry with configurable timeout and polling
-- Detailed logging of all operations
-- Graceful failure handling
-- Element state validation
+An action that cannot be done in time throws the Selenium exception and stops the test. Only the `is...` checks return `false` instead. If [self-healing](/ai/self-healing) is on, Ellithium first tries to find the element with another locator.
 
 ## Best Practices
 
@@ -238,21 +231,21 @@ The class includes comprehensive error handling:
 ```java
 @Test
 public void testLoginForm() {
-    DriverActions actions = new DriverActions(driver);
+    DriverActions<WebDriver> actions = new DriverActions<>(driver);
     
     // Navigate to login page
     actions.navigation().navigateToUrl("https://example.com/login");
     
     // Fill login form
     actions.elements().sendData(By.id("username"), "testuser", 10, 500);
-    actions.elements().sendData(By.id("password"), "password123", 10, 500);
+    actions.elements().sendData(By.id("password"), System.getenv("TEST_PASSWORD"), 10, 500);
     
     // Submit form
     actions.elements().clickOnElement(By.id("loginButton"), 10, 500);
     
     // Verify success message
     String message = actions.elements().getText(By.id("message"), 15, 1000);
-    assertEquals("Login successful", message);
+    AssertionExecutor.hard.assertEquals(message, "Login successful", "message");
 }
 ``` 
 - Methods have overloads with default timeout/polling.

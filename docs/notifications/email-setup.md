@@ -21,7 +21,7 @@ The email notification system supports:
 
 ### 1. Basic Configuration
 
-Add these properties to your `notifications.properties` file:
+Check these values in `src/main/resources/properties/notifications.properties`:
 
 ```properties
 # Enable email notifications
@@ -76,10 +76,10 @@ Gmail requires special setup due to security restrictions.
 notification.email.smtp.host=smtp.gmail.com
 notification.email.smtp.port=587
 notification.email.smtp.username=${EMAIL_USERNAME}
-notification.email.smtp.password=${EMAIL_APP_PASSWORD}
+notification.email.smtp.password=${EMAIL_PASSWORD}
 ```
 
-**Important**: Use the app password, not your regular Gmail password.
+**Important**: Put the app password into `EMAIL_PASSWORD`, not your regular Gmail password.
 
 ### Outlook/Office 365
 
@@ -112,30 +112,12 @@ notification.email.smtp.password=${EMAIL_PASSWORD}
 
 ### SMTP Security Settings
 
-The system automatically configures these security settings:
-
-```properties
-# TLS/SSL Configuration
-mail.smtp.auth=true
-mail.smtp.starttls.enable=true
-mail.smtp.host=${SMTP_HOST}
-mail.smtp.port=${SMTP_PORT}
-
-# Character Encoding
-mail.mime.charset=UTF-8
-mail.mime.encoding=UTF-8
-mail.smtp.allow8bitmime=true
-mail.smtp.allowutf8=true
-```
+Ellithium signs in with your user name and password and encrypts the connection with STARTTLS. You do not have to set anything for this. Use a port that supports STARTTLS, usually 587.
 
 ### Custom Subject Lines
 
 ```properties
-# Basic subject prefix
-notification.email.subject.prefix=[Ellithium Test Results]
-
-# Dynamic subject with test info
-notification.email.subject.prefix=[Ellithium] Test Run
+notification.email.subject.prefix=[My Project] Test Run
 ```
 
 ### Multiple Recipients
@@ -147,8 +129,8 @@ notification.email.to=${EMAIL_TO_NOTIFY}
 # Multiple recipients (comma-separated)
 notification.email.to=team1@company.com,team2@company.com
 
-# Using environment variable for multiple recipients
-notification.email.to=${EMAIL_TO_NOTIFY}
+# Copy to others
+notification.email.cc=lead@company.com
 ```
 
 ## Environment Variables
@@ -170,7 +152,7 @@ $env:EMAIL_USERNAME="your_email@gmail.com"
 $env:EMAIL_PASSWORD="your_app_password"
 $env:EMAIL_TO_NOTIFY="recipient@example.com"
 
-# Set permanently (requires admin)
+# Set permanently for your user
 [Environment]::SetEnvironmentVariable("EMAIL_USERNAME", "your_email@gmail.com", "User")
 [Environment]::SetEnvironmentVariable("EMAIL_PASSWORD", "your_app_password", "User")
 [Environment]::SetEnvironmentVariable("EMAIL_TO_NOTIFY", "recipient@example.com", "User")
@@ -215,11 +197,12 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v7
       - name: Set up JDK
-        uses: actions/setup-java@v3
+        uses: actions/setup-java@v6
         with:
-          java-version: '11'
+          java-version: '25'
+          distribution: 'temurin'
       - name: Set environment variables
         env:
           EMAIL_USERNAME: ${{ secrets.EMAIL_USERNAME }}
@@ -282,45 +265,17 @@ Error: Connection refused
 Error: Connection timeout
 ```
 **Solution**:
-- Try alternative ports (587, 465, 25)
+- Use port 587
 - Check if your network blocks SMTP ports
 - Use your company's SMTP server if available
 
-### Debug Mode
+### Test Your Setup
 
-Enable debug logging to troubleshoot email issues:
+1. Set the three environment variables.
+2. Set `notification.send.on.completion=true`.
+3. Run one small test.
 
-```properties
-# Add to notifications.properties for debugging
-logging.level.Ellithium.core.reporting.notification=DEBUG
-```
-
-### Test Email Configuration
-
-Create a simple test to verify your email setup:
-
-```java
-@Test
-public void testEmailConfiguration() {
-    NotificationConfig config = NotificationConfig.getInstance();
-    
-    // Check if email is enabled
-    assertTrue(config.isEmailEnabled(), "Email should be enabled");
-    
-    // Validate configuration
-    assertTrue(config.validateEmailConfiguration(), "Email configuration should be valid");
-    
-    // Test sending a simple email
-    NotificationSender sender = new NotificationSender(config);
-    boolean sent = sender.sendEmail(
-        "Test Email", 
-        "This is a test email from Ellithium", 
-        false
-    );
-    
-    assertTrue(sent, "Test email should be sent successfully");
-}
-```
+The message arrives after the run. If it does not, search the log for "email": it says what is missing or why the server refused the message.
 
 ## Best Practices
 

@@ -92,7 +92,7 @@ WebElement element = actions.waits().waitForTextToBePresentInElement(
 #### Wait for Text in Element Value
 ```java
 // Wait for specific text to be present in element value attribute
-WebElement element = actions.waits().waitForTextToBePresentInElementValue(
+boolean hasValue = actions.waits().waitForTextToBePresentInElementValue(
     By.id("input"), "expected_value", 10, 500
 );
 ```
@@ -194,7 +194,7 @@ actions.waits().waitForElementToBeVisible(By.id("slow"), 30, 2000);
 Default timeout and polling values can be configured in `config.properties`:
 
 ```properties
-defaultElementWaitTimeout=60
+defaultElementWaitTimeout=5
 defaultElementPollingTime=50
 ```
 
@@ -203,7 +203,7 @@ defaultElementPollingTime=50
 1. **Appropriate Timeouts**: Use longer timeouts for slower operations
 2. **Polling Frequency**: Balance responsiveness with performance
 3. **Element State**: Wait for the appropriate element state
-4. **Error Handling**: Check return values for wait success
+4. **Errors**: A wait that runs out of time throws an exception, so you do not have to check its return value
 5. **Logging**: All wait operations are logged for debugging
 
 ## Example Usage
@@ -211,7 +211,7 @@ defaultElementPollingTime=50
 ```java
 @Test
 public void testDynamicContent() {
-    DriverActions actions = new DriverActions(driver);
+    DriverActions<WebDriver> actions = new DriverActions<>(driver);
     
     // Wait for page to load
     actions.waits().waitForElementPresence(By.id("content"), 10, 500);

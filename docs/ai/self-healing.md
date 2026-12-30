@@ -4,205 +4,192 @@ sidebar_position: 2
 
 # Self-Healing Configuration
 
-Ellithium features an intelligent 3-Tier cascading Self-Healing strategy. When a target locator becomes stale or fails to resolve during test execution, the engine can automatically re-locate the element using historical baselines, DOM context, and LLM-powered visual/semantic heuristics without terminating your test.
+When a locator no longer finds its element, Ellithium looks for that element in three steps:
 
-## Enabling Self-Healing
+1. **Tier 1, stored fingerprint:** compares the page with what it saved when the locator last worked.
+2. **Tier 2, local model:** ranks similar elements with a small model inside the JAR. Nothing leaves your machine.
+3. **Tier 3, language model:** optional and off by default. It may choose one of the found elements or decline.
 
-The entire self-healing module is configured via a dedicated properties file:
-**`src/test/resources/ai-config.properties`**
+Each tier may decline, because a repair with the wrong element can hide a real defect. Every repair is listed in `Test-Output/Reports/healing-report.md`. Read that list before you accept the repairs.
 
-All keys are optional — omitting a key uses the code default shown below.
+Your test code does not change: healing works inside the normal `DriverActions` calls.
 
-### Strategies
+## Settings File
 
-Set `ai.healing.strategy` to control what happens after a successful heal:
-
-- **`DISABLED`** (default): AI healing completely off; no tiers are invoked.
-- **`HEAL_AND_NOTIFY`** (Recommended): Heals the locator, continues the test, and logs a warning so you can permanently fix the source.
-- **`HEAL_AND_CONTINUE`**: Silently heals and continues without any warning.
-- **`SUGGEST_ONLY`**: Logs the suggested fix but does not apply it; skips DOM/screenshot capture.
+All settings are in **`src/main/resources/properties/ai-config.properties`**. The first run creates this file with the values shown on this page.
 
 ### Healing Strategy
 
 ```properties
-# DISABLED | HEAL_AND_CONTINUE | HEAL_AND_NOTIFY | SUGGEST_ONLY
-# Default: DISABLED
 ai.healing.strategy=HEAL_AND_NOTIFY
 ```
 
-### Tier 1 — SQLite-Backed Baseline Store
+| Value | What happens when a locator breaks |
+| --- | --- |
+| `HEAL_AND_NOTIFY` | Repairs it, continues the test and logs a warning with the new locator |
+| `HEAL_AND_CONTINUE` | Repairs it and continues without a warning |
+| `SUGGEST_ONLY` | Logs a suggestion but does not use it, so the test still fails |
+| `DISABLED` | No healing |
 
-Tier 1 is the fastest path: it looks up a previously recorded fingerprint for the broken locator using embedded SQLite storage (`Test-Output/healing-baselines.db`). This provides ACID durability, Write-Ahead Logging (WAL), indexed lookups, and concurrent access without full-file JSON rewriting overhead.
-
-Ellithium automatically creates a human-readable JSON snapshot dual-export (`Test-Output/healing-baselines.json`) on every flush, making baseline diffs easy to inspect and track in version control.
+### Execution Mode
 
 ```properties
-# Days before a stored fingerprint is evicted. Set 0 to disable TTL eviction.
-# Default: 30
-ai.healing.baselineTtlDays=30
-
-# Maximum number of locators stored per page in the baseline store.
-# Set 0 for unlimited.
-# Default: 0
-ai.healing.baselineMaxLocators=0
+ai.execution.mode=CI
 ```
 
-### Tier 2 — Embedded Local AI Model (Semantic Matching)
+| Value | What happens to your source files |
+| --- | --- |
+| `CI` | They are never changed. The repairs are reported and exported as proposals |
+| `PROPOSAL_ONLY` | The same: repairs are exported for review |
+| `LOCAL` | The healed locator is written into your Page Object |
 
-Tier 2 uses an embedded local ONNX model (`bge-micro-v2`) and deterministic heuristic scoring to match DOM candidates by semantic similarity, tag compatibility, and structural attributes without calling external APIs.
+A locator is written or proposed only with the `HEAL_AND_NOTIFY` strategy and a score of at least `ai.healing.storeThreshold`. In `LOCAL` mode, a file with uncommitted changes is skipped, so commit your Page Objects first.
 
-```properties
-# Minimum combined score for Tier 2 to accept a candidate.
-# Default: 0.60
-ai.onnx.similarityThreshold=0.75
+The proposals are in `Test-Output/healing-proposals/`:
 
-# Maximum DOM candidates passed to the local AI scorer per attempt.
-# Default: 15
-ai.onnx.maxCandidates=15
+- **`locator-patches.json`**: file, field, new locator, score and tier of every repair
+- **`healing-locators.patch`**: the same as a patch file that you can review and apply with `git apply`
 
-# Hard upper bound on DOM candidates regardless of ai.onnx.maxCandidates.
-# Protects against very large SPAs.
-# Default: 300
-ai.onnx.hardCandidateLimit=300
-
-# Confidence score assigned when no stored baseline exists (cold-start heal).
-# Default: 0.65
-ai.healing.semanticFallbackScore=0.65
-
-# Ambiguity margin check. When top candidates have scores closer than this threshold,
-# distinctive keyword tie-breaking is invoked. If unresolved, the engine abstains to avoid false heals.
-# Default: 0.04
-ai.healing.ambiguityMargin=0.04
-```
-
-#### Ambiguity Margin & Keyword Tie-Breaking
-When the top two candidate elements score within `ai.healing.ambiguityMargin` (e.g., difference < 0.04), traditional healing engines risk selecting the wrong element (such as confusing two adjacent form fields). Ellithium analyzes distinctive non-generic keywords from the target locator:
-- If a candidate matches unique tokens (e.g., `firefox` in locator `radio-option-firefox`), it is safely prioritized.
-- If both or neither match and ambiguity remains high, Ellithium intentionally **abstains** from a false-positive heal, preserving test integrity.
-
-#### Action-Directed Label $\leftrightarrow$ Control Bridge
-Modern UI frameworks often place event handlers or visual styling on `<label>` elements while keeping the actual `<input>` hidden or sibling-nested. Ellithium's healing engine features an automatic two-way bridge:
-- **Click / Check / Type**: If a `<label>` is matched, the engine automatically delegates to its associated `<input>` (via `for` attribute or child lookup) so stateful operations like `isSelected()` or `type()` function correctly.
-- **Read / Text**: If an `<input>` is matched during `getText()` or read operations, the engine automatically resolves to the associated `<label>` or descriptive container text.
-
-### Tier 3 — LLM (Large Language Model)
-
-Tier 3 calls an external LLM when Tier 1 and Tier 2 cannot resolve the element. Prompts are sanitized with automatic credential and token redaction before dispatch.
+### Limits for All Tiers
 
 ```properties
-# Set false to disable LLM (Tier 3) while keeping Tier 1 and Tier 2 active.
-# Default: true
-ai.tier3.enabled=true
+# true: the wait methods heal too, before they fail on a timeout
+ai.healing.waits.enabled=true
 
-# LLM provider: openai | gemini | claude | deepseek | groq | qwen | local | custom
-# Default: (empty — Tier 3 disabled until a provider is configured)
-ai.llm.provider=gemini
+# true: a test that failed after a repair is marked, because the repair may be the cause
+ai.healing.failOnSuspectHeal=true
 
-# API key — always use an environment variable placeholder, never a raw key.
-ai.llm.apiKey=${LLM_API_KEY}
+# a repair below this score is used once, but never saved or written to source
+ai.healing.storeThreshold=0.75
 
-# Model identifier as understood by the provider's API.
-# Default: gemini-3.1-flash-lite
-ai.llm.model=gemini-3.1-flash-lite
-
-# Base URL for the provider endpoint (required for self-hosted, Ollama, DeepSeek, or Azure).
-ai.llm.baseUrl=https://generativelanguage.googleapis.com/v1beta/
-
-# Fully-qualified class name of a custom LLMProvider implementation.
-# When set, ai.llm.provider is ignored.
-# Default: (empty)
-# ai.llm.providerClass=com.example.MyLLMProvider
-
-# Maximum milliseconds to wait for a single LLM response. LLMs typically take 5–15 s.
-# Default: 15000
-ai.llm.healMaxWaitMs=15000
-
-# Number of LLM call attempts before giving up (LOCAL mode). CI mode always uses 1.
-# Default: 3
-ai.llm.maxRetries=3
-```
-
-### Shared Thresholds
-
-```properties
-# Maximum LLM candidate suggestions per heal attempt. Capped at 10.
-# Default: 3
-ai.healing.maxCandidates=3
-
-# Minimum self-reported confidence for a Tier 3 candidate to be accepted.
-# Default: 0.70
-ai.healing.confidenceThreshold=0.80
-
-# A heal below this score is applied for the current run but never written to
-# the baseline store or patched in source. Must be ≥ ai.healing.confidenceThreshold.
-# Default: 0.85
-ai.healing.storeThreshold=0.85
-
-# Minimum fingerprint similarity a Tier 3 element must score against the stored
-# baseline to be accepted. Set 0.0 to skip this cross-validation entirely.
-# Default: 0.40
-ai.healing.tier3BaselineMatchFloor=0.40
-```
-
-### Vision (Screenshot-Assisted Healing)
-
-```properties
-# Send screenshots to the LLM for visual healing on web browsers.
-# IMPORTANT: screenshots expose visible screen content — disable in environments
-# handling personal data (healthcare, finance, HR) to comply with GDPR/HIPAA.
-# Default: false
-ai.vision.allowWeb=false
-
-# Send screenshots to the LLM for visual healing on mobile (Appium) sessions.
-# Default: false
-ai.vision.allowMobile=false
-
-# Attach an AI-generated root-cause analysis screenshot to Allure on test failure.
-# Requires a vision-capable provider and ai.vision.allowWeb=true.
-# Default: false
-ai.vision.rca.enabled=false
-```
-
-### Execution Mode & Proposal Queue
-
-```properties
-# Controls post-heal source file behavior.
-#   LOCAL         — write healed locators back into Java source files (local dev).
-#   CI            — never touch source; export proposals and telemetry only.
-#   PROPOSAL_ONLY — run heals in memory and export proposals without modifying source.
-# Default: LOCAL
-ai.execution.mode=LOCAL
-
-# In CI mode, write a [CI-HEAL-ALERT] ERROR and a .healstatus file when the
-# number of applied heals in this run reaches this threshold. Use as a PR gate.
-# Set -1 to disable.
-# Default: -1 (disabled)
+# logs an error and writes Test-Output/.healstatus after this many repairs, -1 is off
 ai.healing.ciAlertThreshold=-1
 ```
 
-#### CI Proposal Queue Artifacts
-When running in `CI` or `PROPOSAL_ONLY` mode, Ellithium buffers all successful locator repairs that meet `ai.healing.storeThreshold` and exports ready-to-merge artifacts under `Test-Output/healing-proposals/`:
-- **`locator-patches.json`**: Machine-readable JSON manifest containing file path, field name, old locator, new healed locator, confidence score, and tier.
-- **`healing-locators.patch`**: Standard unified diff (`.patch`) file ready to be applied with `git apply` in CI automation or automated pull request bots.
+### Tier 1: Stored Fingerprints
 
-### Live In-Context Generation Security
+Every time a locator works, Ellithium saves a fingerprint of its element in a small SQLite database, `Test-Output/healing-baselines.db`. At the end of the run it also writes `healing-baselines.json`, which is easier to read and compare.
+
+Keep `Test-Output/healing-baselines.db` between runs, in a pipeline as well. Without it, Tier 1 has nothing to compare with and Tier 2 must work without a fingerprint.
 
 ```properties
-# Whether EllithiumAIEngine.continueFrom() may follow an LLM-emitted "navigate"
-# step to a DIFFERENT origin. Set false to restrict navigation to the current
-# origin and block potential prompt-injection steering attacks.
-# Default: true
+ai.tier1.enabled=true
+
+# a fingerprint that was not used for this many days is removed, 0 keeps all
+ai.healing.baselineTtlDays=30
+```
+
+### Tier 2: Local Model
+
+```properties
+ai.tier2.enabled=true
+
+# lowest score the local model may accept
+ai.onnx.similarityThreshold=0.70
+
+# if the two best elements are closer than this, Ellithium looks for a clear difference or declines
+ai.healing.ambiguityMargin=0.04
+
+# how many elements the model compares, and the upper limit for very large pages
+ai.onnx.maxCandidates=60
+ai.onnx.hardCandidateLimit=300
+
+# score of a repair without a stored fingerprint
+ai.healing.semanticFallbackScore=0.65
+
+# longest wait for the model to load, in milliseconds
+ai.onnx.initMaxWaitMs=30000
+```
+
+#### How Careful Tier 2 Is
+
+With a stored fingerprint, Tier 2 estimates the chance that the found element is the right one and accepts it only if that chance is high enough:
+
+```properties
+ai.gate.mode=bayes
+
+# how many correct repairs one wrong repair costs. Higher declines more often
+ai.gate.wrongCost=3.0
+
+# expected share of broken locators whose element is really gone
+ai.gate.absentPrior=0.02
+```
+
+With `wrongCost=3`, the chance must be at least 3 / (1 + 3) = 75 %. Set a higher value if a wrong repair is expensive for you. `ai.gate.mode=rectangle` uses only the score and margin limits above.
+
+#### Labels and Their Controls
+
+Many pages hide the real `<input>` and show only its `<label>`. If a repair finds the label but the action needs the control, Ellithium uses the control. If the test reads text, it uses the element that shows the text.
+
+### Tier 3: Language Model
+
+Tier 3 runs only when Tier 1 and Tier 2 declined. The language model gets the elements they found, and may choose one of them or decline. Passwords and tokens are masked before the request is sent.
+
+```properties
+ai.tier3.enabled=false
+
+# openai, anthropic or claude, gemini, deepseek, groq, qwen, local
+ai.llm.provider=Gemini
+ai.llm.model=gemini-3.1-flash-lite
+ai.llm.baseUrl=https://generativelanguage.googleapis.com/v1beta/
+
+# read from the environment variable, never write the key itself
+ai.llm.apiKey=${LLM_API_KEY}
+
+# LOW, MEDIUM or HIGH
+ai.tier3.thinkingLevel=LOW
+
+# lowest confidence the language model must report
+ai.healing.confidenceThreshold=0.80
+
+# lowest similarity to the stored fingerprint, 0.0 skips this check
+ai.healing.tier3BaselineMatchFloor=0.10
+
+# longest wait for one answer in milliseconds, and how often to try. CI mode always tries once
+ai.llm.healMaxWaitMs=15000
+ai.llm.maxRetries=3
+```
+
+To use another provider, write a class that implements `Ellithium.Utilities.ai.LLMProvider` and name it in `ai.llm.providerClass`. Then `ai.llm.provider` is ignored.
+
+### Screenshots for the Language Model
+
+```properties
+ai.vision.allowWeb=false
+ai.vision.allowMobile=false
+
+# attach an explanation of a failed test to the report, needs ai.vision.allowWeb=true
+ai.vision.rca.enabled=false
+```
+
+:::caution
+A screenshot shows everything on the screen. Keep these settings off where personal data is visible.
+:::
+
+### Live Generation
+
+```properties
+# false: EllithiumAIEngine.continueFrom() may not leave the current site
 ai.live.allowCrossOriginNavigate=true
 ```
+
+Set it to `false` when a test works on pages you do not trust, because a page could try to send the browser somewhere else.
 
 ### Telemetry
 
 ```properties
-# Maximum telemetry records kept in memory per run (ring-buffer).
-# Increase for long suites; decrease to reduce heap usage.
-# Default: 100000
+# records kept in memory per run
 ai.telemetry.maxRecords=100000
 ```
 
-> **Security note:** Never commit raw API keys. Always use environment variable placeholders such as `ai.llm.apiKey=${LLM_API_KEY}` and export the variable in your shell or CI/CD secrets.
+## Tests for Missing Elements
 
+A test that must prove an element is **gone** should not be healed. Use `isElementPresent` or `waitForElementToDisappear`, because these two never heal. To keep one presence wait from healing, pass `false` as the last value:
+
+```java
+actions.waits().waitForElementPresence(By.id("old-banner"), false);
+```
+
+## Switch It Off
+
+To switch all healing off at once on one machine, create an empty file named `ai-disable` in the folder `.ellithium` of your home folder. Delete the file to switch healing on again.

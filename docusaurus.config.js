@@ -15,7 +15,7 @@ const config = {
   favicon: 'img/logo.png',
 
   // Set the production url of your site here
-  url: 'https://ellithium.github.io', 
+  url: 'https://abdelrhman-ellithy.github.io', 
   baseUrl: '/ellithium.github.io/',                       
 
   organizationName: 'Abdelrhman-Ellithy',
@@ -171,51 +171,51 @@ const config = {
             items: [
               {
                 label: 'All Utilities',
-                to: '/ellithium.github.io/utilities',
+                to: '/utilities',
               },
               {
                 label: 'JSON Helper',
-                to: '/ellithium.github.io/utilities/json-helper',
+                to: '/utilities/json-helper',
               },
               {
                 label: 'Excel Helper',
-                to: '/ellithium.github.io/utilities/excel-helper',
+                to: '/utilities/excel-helper',
               },
               {
                 label: 'CSV Helper',
-                to: '/ellithium.github.io/utilities/csv-helper',
+                to: '/utilities/csv-helper',
               },
               {
                 label: 'Text Helper',
-                to: '/ellithium.github.io/utilities/text-helper',
+                to: '/utilities/text-helper',
               },
               {
                 label: 'PDF Helper',
-                to: '/ellithium.github.io/utilities/pdf-helper',
+                to: '/utilities/pdf-helper',
               },
               {
                 label: 'Property Helper',
-                to: '/ellithium.github.io/utilities/property-helper',
+                to: '/utilities/property-helper',
               },
               {
                 label: 'JAR Extractor',
-                to: '/ellithium.github.io/utilities/jar-extractor',
+                to: '/utilities/jar-extractor',
               },
               {
                 label: 'Command Executor',
-                to: '/ellithium.github.io/utilities/command-executor',
+                to: '/utilities/command-executor',
               },
               {
                 label: 'Test Data Generator',
-                to: '/ellithium.github.io/utilities/test-data-generator',
+                to: '/utilities/test-data-generator',
               },
               {
                 label: 'Assertion Executor',
-                to: '/ellithium.github.io/utilities/assertion-executor',
+                to: '/utilities/assertion-executor',
               },
               {
                 label: 'Configuration Properties',
-                to: '/ellithium.github.io/utilities/property-files',
+                to: '/utilities/property-files',
               },
             ],
           },
@@ -265,7 +265,7 @@ const config = {
             items: [
               {
                 label: 'Overview',
-                to: '/',
+                to: '/intro',
               },
               {
                 label: 'Installation',
@@ -349,23 +349,23 @@ const config = {
             items: [
               {
                 label: 'JSON Helper',
-                to: '/ellithium.github.io/utilities/json-helper',
+                to: '/utilities/json-helper',
               },
               {
                 label: 'Test Data Generator',
-                to: '/ellithium.github.io/utilities/test-data-generator',
+                to: '/utilities/test-data-generator',
               },
               {
                 label: 'Assertion Executor',
-                to: '/ellithium.github.io/utilities/assertion-executor',
+                to: '/utilities/assertion-executor',
               },
               {
                 label: 'Configuration Properties',
-                to: '/ellithium.github.io/utilities/property-files',
+                to: '/utilities/property-files',
               },
               {
                 label: 'All Utilities',
-                to: '/ellithium.github.io/utilities',
+                to: '/utilities',
               },
             ],
           },

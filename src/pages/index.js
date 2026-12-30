@@ -21,7 +21,7 @@ const features = [
   {
     icon: '🗄️',
     title: 'Database Testing',
-    description: 'Test SQL and NoSQL databases — MySQL, MongoDB, Oracle, PostgreSQL, Redis, Couchbase, and more.',
+    description: 'Test SQL and NoSQL databases. SQLite is built in; MySQL, PostgreSQL, Oracle, MongoDB, Redis and others need one extra dependency.',
     link: '/database-testing',
   },
   {
@@ -33,7 +33,7 @@ const features = [
   {
     icon: '🛠️',
     title: 'Utility Libraries',
-    description: 'Comprehensive utilities for data generation, file handling, JSON/Excel/CSV/PDF helpers, and assertions.',
+    description: 'Test data with limits and invalid values, helpers for JSON, Excel, CSV, text and PDF files, and assertions in the report.',
     link: '/utilities',
   },
   {
@@ -46,7 +46,7 @@ const features = [
     icon: '🔄',
     title: 'CI/CD Integration',
     description: 'Seamless integration with Jenkins, GitHub Actions, GitLab CI, and any modern pipeline with built-in CI healing mode.',
-    link: '/getting-started',
+    link: '/notifications/ci-cd-integration',
   },
 ];
 
@@ -55,7 +55,7 @@ const aiFeatures = [
     icon: '🩺',
     badge: 'Self-Healing',
     title: '3-Tier Self-Healing Locators',
-    description: 'When a locator breaks, the engine cascades through three tiers automatically: historical baselines (Tier 1), embedded local AI semantic matching (Tier 2), and LLM-powered visual reasoning (Tier 3). Tests keep running without manual intervention.',
+    description: 'When a locator breaks, the engine cascades through three tiers automatically: historical baselines (Tier 1), embedded local AI semantic matching (Tier 2), and an optional language model (Tier 3). Each tier can decline, and every repair is listed in a report.',
     link: '/ai/self-healing',
     linkLabel: 'Explore Self-Healing →',
   },
@@ -82,7 +82,7 @@ function HomepageHeader() {
   return (
     <header className={styles.heroBanner}>
       <div className="container">
-        <div className={styles.heroVersion}>v3.3.0</div>
+        <Link className={styles.heroVersion} to="/intro#whats-new-in-340">v3.4.0 · What's new</Link>
         <h1 className={styles.heroTitle}>{siteConfig.title}</h1>
         <p className={styles.heroSubtitle}>{siteConfig.tagline}</p>
         <p className={styles.heroDescription}>
@@ -144,12 +144,13 @@ export default function Home() {
         <div className={styles.aiSection}>
           <div className="container">
             <div className={styles.aiSectionHeader}>
-              <span className={styles.aiSectionBadge}>v3.3.0 RELEASE</span>
+              <span className={styles.aiSectionBadge}>v3.4.0 RELEASE</span>
               <h2 className={styles.aiSectionTitle}>✨ AI-Powered Testing Module</h2>
               <p className={styles.aiSectionSubtitle}>
-                Ellithium 3.3.0 ships a full AI subsystem — self-healing locators with SQLite baseline persistence,
-                an in-browser codegen recorder, and a natural-language-to-code engine. Everything is configured through a single{' '}
-                <code>ai-config.properties</code> file. Zero cloud dependency required for Tier 1 &amp; 2.
+                Ellithium 3.4.0 repairs broken locators, records tests in the browser and writes tests from plain text.
+                It finds elements inside iframes, declines when no element fits, and brings a skill for AI coding agents.
+                The first two healing steps run on your machine. Everything is set in one file,{' '}
+                <code>ai-config.properties</code>.
               </p>
             </div>
 

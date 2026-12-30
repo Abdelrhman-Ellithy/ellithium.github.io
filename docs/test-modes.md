@@ -4,226 +4,207 @@ sidebar_position: 4
 
 # Testing Modes
 
-Ellithium supports two main testing modes: BDD Mode with Cucumber and Default Mode with TestNG.
+Ellithium works with Cucumber and with TestNG. Both use the same drivers, actions, assertions and reports.
 
-## BDD Mode With Cucumber
+| Mode | Choose it when |
+| --- | --- |
+| [Cucumber](#cucumber) | People who do not write code should read or review the scenarios |
+| [TestNG](#testng) | Only developers and testers read the tests |
 
-BDD mode lets you write tests in Gherkin syntax, making them accessible to non-technical stakeholders.
+## Cucumber
 
-### Step 1: Create a Test Runner Class
+### Step 1: Runner
 
-Create a Test Runner class that extends `BDDSetup`:
+The runner extends `BDDSetup`, which adds the listener, the reports and parallel scenarios. List only your own packages in `glue`.
 
 ```java
-package Runner;
+package runner;
 
 import Ellithium.core.base.BDDSetup;
 import io.cucumber.testng.CucumberOptions;
 
 @CucumberOptions(
-    glue = "stepDefinitions",
-    features = "src/main/resources/features",
-    tags = "@Run"
-)
+        glue = {"steps"},
+        features = "src/test/resources/features",
+        tags = "@smoke")
 public class TestRunner extends BDDSetup {
 }
 ```
 
-### Step 2: Create a Base Step Definitions Class
+### Step 2: Hooks
 
-This class will be used as a parent for your step definition classes:
+Open the browser before every scenario and close it afterwards:
 
 ```java
-package Base;
+package steps;
 
 import Ellithium.core.driver.DriverFactory;
-import org.openqa.selenium.WebDriver;
+import Ellithium.core.driver.HeadlessMode;
+import Ellithium.core.driver.LocalDriverConfig;
+import Ellithium.core.driver.LocalDriverType;
+import io.cucumber.java.After;
+import io.cucumber.java.Before;
 
-public class BaseStepDefinitions {
-    protected WebDriver driver;
-    
-    public BaseStepDefinitions() {
-        // Initialize WebDriver
-        driver = DriverFactory.getNewLocalDriver(
-            LocalDriverType.Chrome,
-            HeadlessMode.False,
-            PrivateMode.True,
-            PageLoadStrategyMode.Normal,
-            WebSecurityMode.SecureMode,
-            SandboxMode.Sandbox
-        );
-        
-        // Or using the builder pattern
-        DriverConfigBuilder driverConfig = new LocalDriverConfig(
-            LocalDriverType.Chrome,
-            HeadlessMode.False,
-            PrivateMode.False,
-            PageLoadStrategyMode.Normal,
-            WebSecurityMode.SecureMode,
-            SandboxMode.Sandbox
-        );
-        driver = DriverFactory.getNewDriver(driverConfig);
-    }
-}
-```
-
-### Step 3: Create Step Definition Classes
-
-Create step definition classes that extend your base class:
-
-```java
-package stepDefinitions;
-
-import Base.BaseStepDefinitions;
-import io.cucumber.java.en.Given;
-import io.cucumber.java.en.When;
-import io.cucumber.java.en.Then;
-
-public class LoginSteps extends BaseStepDefinitions {
-    
-    @Given("I am on the login page")
-    public void navigateToLoginPage() {
-        driver.get("https://example.com/login");
-    }
-    
-    @When("I enter username {string} and password {string}")
-    public void enterCredentials(String username, String password) {
-        // Use DriverActions for interactions
-        // ...
-    }
-    
-    @Then("I should be logged in successfully")
-    public void verifyLogin() {
-        // Assertions
-        // ...
-    }
-}
-```
-
-## Default Mode with TestNG
-
-Default mode uses TestNG for test execution, providing more control over test flow.
-
-### Step 1: Create a Base Test Class
-
-Create a base class that for handling driver setup and taredown :
-
-```java
-package tests.base;
-
-import Ellithium.core.base.NonBDDSetup;
-import Ellithium.core.driver.DriverFactory;
-import org.openqa.selenium.WebDriver;
-import org.testng.annotations.*;
-
-public class BaseTests {
-    protected WebDriver driver;
-
-    @BeforeClass
-    public void setup() {
-        driver = DriverFactory.getNewLocalDriver(
-            LocalDriverType.Chrome,
-            HeadlessMode.False,
-            PrivateMode.True,
-            PageLoadStrategyMode.Normal,
-            WebSecurityMode.SecureMode,
-            SandboxMode.Sandbox
-        );
+public class Hooks {
+    @Before
+    public void openBrowser() {
+        DriverFactory.getNewDriver(
+                new LocalDriverConfig(LocalDriverType.Chrome).setHeadlessMode(HeadlessMode.True));
     }
 
-    @AfterClass
-    public void tearDown() {
+    @After
+    public void closeBrowser() {
         DriverFactory.quitDriver();
     }
 }
 ```
 
-### Step 2: Create Test Classes
+### Step 3: Feature File
 
-Create test classes that extend your base class:
+`src/test/resources/features/login.feature`:
+
+```gherkin
+@smoke
+Feature: Login
+
+  Scenario: A valid user sees the secure area
+    Given the login page is open
+    When the user logs in as "tomsmith" with "SuperSecretPassword!"
+    Then the message contains "You logged into a secure area!"
+```
+
+### Step 4: Steps
+
+Cucumber creates the step classes before the hook opens the browser. So ask for the driver inside a step, not in a field or a constructor.
 
 ```java
-package tests;
+package steps;
 
-import Base.BaseTests;
 import Ellithium.Utilities.assertion.AssertionExecutor;
-import Pages.LoginPage;
-import org.testng.annotations.DataProvider;
-import org.testng.annotations.Test;
+import Ellithium.core.driver.DriverFactory;
+import io.cucumber.java.en.Given;
+import io.cucumber.java.en.Then;
+import io.cucumber.java.en.When;
+import pages.LoginPage;
 
-public class LoginTests extends BaseTests {
-    
-    @DataProvider(name = "loginData")
-    public Object[][] getLoginData() {
-        return new Object[][] {
-            {"validUser", "validPass", true},
-            {"invalidUser", "invalidPass", false}
-        };
+public class LoginSteps {
+    private LoginPage page;
+
+    @Given("the login page is open")
+    public void openLoginPage() {
+        page = new LoginPage(DriverFactory.getCurrentDriver()).open("https://the-internet.herokuapp.com/login");
     }
-    
-    @Test(dataProvider = "loginData")
-    public void testLogin(String username, String password, boolean shouldPass) {
-        LoginPage loginPage = new LoginPage(driver);
-        driver.get("https://example.com/login");
-        
-        loginPage.setUsername(username);
-        loginPage.setPassword(password);
-        loginPage.clickLogin();
-        
-        if (shouldPass) {
-            AssertionExecutor.hard.assertTrue(loginPage.isLoggedIn());
-        } else {
-            AssertionExecutor.hard.assertTrue(loginPage.hasErrorMessage());
-        }
+
+    @When("the user logs in as {string} with {string}")
+    public void logIn(String user, String password) {
+        page.logIn(user, password);
+    }
+
+    @Then("the message contains {string}")
+    public void checkMessage(String expected) {
+        AssertionExecutor.hard.assertContains(page.message(), expected);
     }
 }
 ```
 
-### Step 3: Create Page Objects
+The page object `LoginPage` is [below](#page-object). It is the same for both modes.
 
-Use Page Object pattern with DriverActions for better maintainability:
+## TestNG
+
+### Step 1: Base Test Class
 
 ```java
-package Pages;
+package tests;
+
+import Ellithium.core.driver.DriverFactory;
+import Ellithium.core.driver.LocalDriverConfig;
+import Ellithium.core.driver.LocalDriverType;
+import org.openqa.selenium.WebDriver;
+import org.testng.annotations.AfterClass;
+import org.testng.annotations.BeforeClass;
+
+public class BaseTests {
+    protected WebDriver driver;
+
+    @BeforeClass
+    public void openBrowser() {
+        driver = DriverFactory.getNewDriver(new LocalDriverConfig(LocalDriverType.Chrome));
+    }
+
+    @AfterClass(alwaysRun = true)
+    public void closeBrowser() {
+        DriverFactory.quitDriver();
+    }
+}
+```
+
+### Step 2: Tests
+
+```java
+package tests;
+
+import Ellithium.Utilities.assertion.AssertionExecutor;
+import org.testng.annotations.DataProvider;
+import org.testng.annotations.Test;
+import pages.LoginPage;
+
+public class LoginTests extends BaseTests {
+
+    @DataProvider
+    public Object[][] logins() {
+        return new Object[][] {
+            {"tomsmith", "SuperSecretPassword!", "You logged into a secure area!"},
+            {"tomsmith", "wrong", "Your password is invalid!"}
+        };
+    }
+
+    @Test(dataProvider = "logins")
+    public void loginShowsTheRightMessage(String user, String password, String expected) {
+        LoginPage page = new LoginPage(driver).open("https://the-internet.herokuapp.com/login");
+        page.logIn(user, password);
+        AssertionExecutor.hard.assertContains(page.message(), expected);
+    }
+}
+```
+
+The browser can also come from an annotation, without a base class. See [`@WithDriver`](/driverfactory#declarative-test-fixtures-withdriver).
+
+## Page Object
+
+```java
+package pages;
 
 import Ellithium.Utilities.interactions.DriverActions;
 import org.openqa.selenium.By;
 import org.openqa.selenium.WebDriver;
 
 public class LoginPage {
-    private WebDriver driver;
-    private DriverActions actions;
-    
-    // Locators
-    private By usernameField = By.id("username");
-    private By passwordField = By.id("password");
-    private By loginButton = By.id("login");
-    private By errorMessage = By.id("error");
-    private By successMessage = By.id("success");
-    
+    private final DriverActions<WebDriver> actions;
+
+    private final By username = By.id("username");
+    private final By password = By.id("password");
+    private final By loginButton = By.cssSelector("button[type='submit']");
+    private final By message = By.id("flash");
+
     public LoginPage(WebDriver driver) {
-        this.driver = driver;
-        this.actions = new DriverActions(driver);
+        actions = new DriverActions<>(driver);
     }
-    
-    public void setUsername(String username) {
-        actions.elements().sendData(usernameField, username, 10, 200);
+
+    public LoginPage open(String url) {
+        actions.navigation().navigateToUrl(url);
+        return this;
     }
-    
-    public void setPassword(String password) {
-        actions.elements().sendData(passwordField, password, 10, 200);
-    }
-    
-    public void clickLogin() {
+
+    public void logIn(String user, String secret) {
+        actions.elements().sendData(username, user);
+        actions.elements().sendData(password, secret);
         actions.elements().clickOnElement(loginButton);
     }
-    
-    public boolean isLoggedIn() {
-        return actions.elements().isElementDisplayed(successMessage);
-    }
-    
-    public boolean hasErrorMessage() {
-        return actions.elements().isElementDisplayed(errorMessage);
+
+    public String message() {
+        return actions.elements().getText(message);
     }
 }
-``` 
+```
+
+Every action waits for its element, so the page object needs no waits of its own.
